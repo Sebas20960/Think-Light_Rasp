@@ -1,17 +1,7 @@
-# =============================================================================
-# opciones_pi.py  -  Opciones (modos) con las que arrancan los dos programas de la Pi.
-#
-# Se guardan en opciones_pi.json (junto a este archivo). Las cambia el AGENTE cuando eliges
-# otra opción en la laptop (Modo avanzado -> pestaña Raspberry); también puedes editar el
-# JSON a mano. Las lee lanzar.py justo antes de arrancar cada programa:
-#
-#   conteo   -> conteo4_laptop.py  --laptop ... --fps-video ... --sin-pantalla|--pantalla [cámaras]
-#   semaforo -> semaforo/principal_pi.py --modo ... --velocidad ... [--sin-hardware] [--mostrar]
-#                                         [--duracion S] [--host H] [--puerto P]
-#
-# Si el archivo no existe o tiene un error, se usan las opciones normales (DEFECTO) y se avisa.
-# Solo Python estándar (lo usa también el python del sistema, el del semáforo).
-# =============================================================================
+# opciones_pi.py
+# Opciones de arranque de los dos programas de la Pi, guardadas en opciones_pi.json.
+# El agente las modifica desde la laptop y lanzar.py las lee antes de iniciar cada programa.
+# Si el archivo falta o es inválido se usan los valores de DEFECTO.
 import copy
 import json
 import os
@@ -25,25 +15,24 @@ MAX_CAMARAS = 4
 
 DEFECTO = {
     "conteo": {
-        "laptop": "auto",        # "auto" = la encuentra sola | "IP" o "IP:puerto" | "no" = no enviar
-        "fps_video": 4,          # tope de cuadros de video por segundo y por cámara (1..30). Con 10
-                                 # el WiFi de la Pi se saturaba (RED AL TOPE, video con 2 s de atraso)
-        "pantalla": False,       # ventana con el video en la Pi (solo con el escritorio abierto)
-        "camaras": [],           # [] = las de CAMARAS en conteo4.py (las 4 simuladas de la laptop)
+        "laptop": "auto",        # "auto" | "IP" | "IP:puerto" | "no"
+        "fps_video": 4,          # máximo de cuadros de video por segundo y por cámara (1-30)
+        "pantalla": False,       # ventana de video en la Pi (requiere escritorio)
+        "camaras": [],           # [] = cámaras definidas en conteo4.py
     },
     "semaforo": {
-        "modo": "tiempo_real",   # "tiempo_real" (uso real) | "lockstep" (validar contra SUMO)
-        "velocidad": 1.0,        # s del semáforo por s real (1 = reloj real; 0 solo en lockstep)
-        "sin_hardware": False,   # True = pines simulados (no mueve los LEDs)
-        "mostrar": False,        # una línea por segundo con la luz de cada calle
-        "duracion": 0,           # 0 = sin fin; N = se detiene a los N s (y no se reinicia solo)
-        "host": "",              # "" = el de semaforo/pi.json (127.0.0.1)
-        "puerto": 0,             # 0 = el de semaforo/pi.json (5050)
+        "modo": "tiempo_real",   # "tiempo_real" | "lockstep" (validación con SUMO)
+        "velocidad": 1.0,        # segundos simulados por segundo real
+        "sin_hardware": False,   # True = pines simulados
+        "mostrar": False,        # imprime el estado de las luces cada segundo
+        "duracion": 0,           # 0 = sin límite
+        "host": "",              # "" = valor de semaforo/pi.json
+        "puerto": 0,             # 0 = valor de semaforo/pi.json
     },
 }
 
-# Los programas se lanzan con os.execve (lista de argumentos, sin shell): basta con que no haya
-# espacios ni comillas y que nada empiece con "-" (no se puede colar otra opción).
+# Los programas se lanzan con os.execve, sin shell; basta con impedir espacios, comillas y
+# valores que empiecen con "-".
 _SIN_ESPACIOS = re.compile(r"^[^\s\"']+$")
 _HOST = re.compile(r"^[A-Za-z0-9.\-]{1,253}$")
 
@@ -78,8 +67,7 @@ def _numero(valor, que, minimo, maximo, entero=False):
 
 
 def validar(programa, opc):
-    """Devuelve las opciones de `programa` completas y limpias (con las de DEFECTO para lo que
-    falte). Lanza ValueError con un mensaje claro si algo no vale."""
+    """Opciones completas y validadas de `programa`. Lanza ValueError si algún valor no es válido."""
     if programa not in PROGRAMAS:
         raise ValueError(f"programa desconocido: {programa!r}")
     if not isinstance(opc, dict):
@@ -106,7 +94,7 @@ def validar(programa, opc):
             raise ValueError(f"Cámaras: como máximo {MAX_CAMARAS}")
         r["camaras"] = [_texto_seguro(c, f"Cámara {i + 1}") for i, c in enumerate(cams)]
         if lap == "no" and not r["camaras"]:
-            # las cámaras "auto:8080"... usan la IP de la laptop: sin laptop no hay de dónde leer
+            # las cámaras "auto:PUERTO" dependen de la IP de la laptop
             raise ValueError("Con 'No enviar a la laptop' tienes que escribir las cámaras "
                              "(las automáticas son las de la laptop)")
     else:
@@ -129,8 +117,7 @@ def validar(programa, opc):
 
 
 def cargar():
-    """(opciones completas de los dos programas, aviso o None). Nunca falla: ante cualquier
-    problema usa DEFECTO para el programa afectado y lo dice en el aviso."""
+    """Devuelve (opciones de ambos programas, aviso o None). Ante un error usa DEFECTO."""
     avisos = []
     try:
         with open(RUTA, encoding="utf-8") as f:
@@ -153,8 +140,7 @@ def cargar():
 
 
 def guardar(programa, opc):
-    """Valida y guarda las opciones de UN programa (conserva las del otro). Devuelve las
-    opciones limpias. Escritura atómica: un corte de luz no deja el archivo a medias."""
+    """Valida y guarda las opciones de un programa. La escritura es atómica."""
     limpias = validar(programa, opc)
     todo, _ = cargar()
     todo[programa] = limpias
@@ -168,7 +154,7 @@ def guardar(programa, opc):
 
 
 def argumentos(programa, opc, pantalla_ok=True):
-    """Lista de argumentos de la consola para `programa` con estas opciones (ya validadas)."""
+    """Argumentos de línea de comandos para `programa`."""
     if programa == "conteo":
         a = ["--laptop", opc["laptop"], "--fps-video", str(opc["fps_video"]),
              "--pantalla" if (opc["pantalla"] and pantalla_ok) else "--sin-pantalla"]
@@ -188,13 +174,13 @@ def argumentos(programa, opc, pantalla_ok=True):
 
 
 def comando(programa, opc):
-    """Texto del comando equivalente (para mostrarlo en la laptop)."""
+    """Comando equivalente en texto, para mostrarlo en la laptop."""
     script = "conteo4_laptop.py" if programa == "conteo" else "semaforo/principal_pi.py"
     py = "python" if programa == "conteo" else "python3"
     return " ".join([py, script, *argumentos(programa, opc)])
 
 
-if __name__ == "__main__":                       # python3 opciones_pi.py -> muestra lo actual
+if __name__ == "__main__":
     o, aviso = cargar()
     if aviso:
         print("AVISO:", aviso)

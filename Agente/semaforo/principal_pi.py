@@ -3,9 +3,9 @@
 """
 principal_pi.py - Programa principal del semáforo en la Raspberry Pi.
 
-Une, sin cambiarlos, el Controlador, el Observador y la Politica de semaforo.py con los pines GPIO
-(transistor + LED por luz y calle) y con la fuente de conteos (enlace.py): hoy SUMO en la PC
-(puente_sumo.py, hardware-in-the-loop: Bullock et al., 2004); después, YOLO en la misma Pi.
+Une el Controlador, el Observador y la Politica de semaforo.py con los pines GPIO (transistor +
+LED por luz y calle) y con la fuente de conteos (enlace.py): YOLO en la misma Pi, o SUMO en la PC
+(puente_sumo.py, hardware-in-the-loop: Bullock et al., 2004).
 La red nunca toca los pines: los pines siguen a Controlador.luces().
 
 ARCHIVOS EN LA PI (una carpeta)
@@ -100,8 +100,8 @@ DIR_BASE = Path(__file__).resolve().parent
 
 
 def _agregar_rutas():
-    """semaforo.py: en esta carpeta (Pi) o en la de arriba (PC: raspberry/ dentro del proyecto; o
-    claude/ en el Proyecto). entrenamiento/ solo se usa en la prueba de equivalencia (PC)."""
+    """Agrega a sys.path la carpeta de semaforo.py (esta carpeta o la superior). entrenamiento/
+    solo se usa en la prueba de equivalencia (PC)."""
     if str(DIR_BASE) not in sys.path:
         sys.path.insert(0, str(DIR_BASE))
     for c in (DIR_BASE, DIR_BASE.parent):
@@ -501,7 +501,7 @@ class Fuente:
             return False
         msg = E.msg_luces(t, t, self.calles, luces)
         if estado is not None:
-            msg["estado"] = estado              # [RL_CV] opcional: solo para mostrarlo
+            msg["estado"] = estado              # opcional, solo informativo
         try:
             conn.enviar(msg)
             return True
@@ -653,7 +653,7 @@ class Programa:
         self.atraso_max = 0.0
         self.eventos = []
         self.resumen_fuente = None
-        self._ult_decision = None               # [RL_CV] última decisión, para la interfaz
+        self._ult_decision = None               # última decisión, para la interfaz
         self._cfg_interfaz = None
 
     # ----- eventos -----
@@ -785,9 +785,8 @@ class Programa:
         return fila
 
     def _estado_interfaz(self):
-        """[RL_CV] Resumen del segundo actual para mostrarlo en una interfaz (laptop, web, ventana
-        de conteo4). Va en el campo opcional 'estado' del mensaje 'luces': la otra parte lo puede
-        ignorar (enlace.validar no mira campos de más), así que no cambia el contrato."""
+        """Resumen del segundo actual para mostrarlo en la interfaz. Viaja en el campo opcional
+        'estado' del mensaje 'luces' (enlace.validar ignora campos adicionales)."""
         ctrl, cfg = self.ctrl, self.cfg
         if self._cfg_interfaz is None:
             self._cfg_interfaz = {

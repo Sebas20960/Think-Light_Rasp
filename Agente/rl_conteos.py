@@ -1,39 +1,26 @@
-# =============================================================================
-# rl_conteos.py  -  Puente YOLO -> semáforo con RL (principal_pi.py), contrato v1
-#                   (ver docs/CONTRATO_RL.md).
+# rl_conteos.py
+# Enlace entre el conteo de YOLO y el semáforo con aprendizaje por refuerzo (principal_pi.py).
 #
-# Corre DENTRO del proceso de conteo (conteo4): usa las cajas de cada análisis de YOLO que
-# ya existen (cero inferencias extra). Abre un servidor TCP en 127.0.0.1:5050 y el
-# semáforo (otro proceso en la misma Pi) se conecta a él. Son dos procesos a propósito:
-# YOLO usa casi toda la CPU y el semáforo necesita un reloj de 1 s exacto (ámbar).
+# Se ejecuta dentro del proceso de conteo y reutiliza las cajas de cada análisis. Abre un
+# servidor TCP en 127.0.0.1:5050 al que se conecta el semáforo. Conteo y semáforo son procesos
+# separados para que la carga de YOLO no afecte el reloj del semáforo.
 #
-# Qué mide (sección 7 del contrato): por calle, cuántos vehículos hay AHORA (en el último
-# análisis de su cámara) dentro de su ZONA: un polígono en la imagen = los 60 m antes de
-# la línea de parada, carriles de entrada. Un vehículo está dentro si el punto medio del
-# borde inferior de su caja (donde toca el piso) cae en el polígono. Sin polígono = todo
-# el cuadro. Clases: las de "categorias" (por defecto carro, bus, pesado y especial; moto
-# no, pendiente de decidir).
+# Para cada calle se cuenta cuántos vehículos hay en el último análisis de su cámara dentro de
+# su zona (polígono de los 60 m previos a la línea de parada). Un vehículo está dentro si el
+# punto medio del borde inferior de su caja cae en el polígono; sin polígono se cuenta todo el
+# cuadro.
 #
-# Reglas de robustez:
-#   - Si la cámara de una calle no tiene un análisis reciente (caída, congelada), NO se
-#     manda nada: mandar 0 haría creer al agente que la calle está vacía. El semáforo pasa
-#     solo a su ciclo fijo de respaldo a los 15 s y vuelve cuando regresan los conteos.
-#   - El "listo" se manda con conteos REALES. Si aún no hay (YOLO cargando), se espera
-#     hasta 8 s; si siguen sin llegar se cierra la conexión y el semáforo reintenta en 5 s.
-#   - Al cerrarse el conteo NO se manda "fin" (principal_pi.py se detendría del todo y
-#     al reiniciarlo empezaría con 60 s en rojo): se corta la conexión y el semáforo
-#     sigue en respaldo hasta que el conteo vuelve. Configurable ("fin_al_cerrar").
-#   - "retraso_min_s": edad mínima del conteo al enviarlo. El agente se entrenó con
-#     conteos de 2 s de antigüedad (config.json: sumo.retraso_conteo_s); 0 = lo más fresco.
+# Robustez:
+#   - Si una cámara no tiene análisis reciente no se envía nada (enviar 0 indicaría una calle
+#     vacía). El semáforo pasa a su ciclo fijo de respaldo y vuelve cuando llegan conteos.
+#   - El mensaje "listo" se envía con conteos reales; se esperan hasta 8 s.
+#   - Al cerrar el conteo no se envía "fin": el semáforo sigue en respaldo hasta que vuelva.
+#   - "retraso_min_s": antigüedad mínima del conteo enviado (el agente se entrenó con 2 s).
 #
-# Interfaz ("interfaz": true en rl_zonas.json): el semáforo manda cada segundo sus luces y un
-# resumen (control, fase, decisión del agente) por esta misma conexión (mensaje "luces", que el
-# contrato ya permite). Aquí se guarda en pub.semaforo y de ahí lo muestran la laptop, el
-# dashboard web y la ventana de conteo4 (--pantalla). Solo se muestra: no cambia el control.
+# Si "interfaz" está activo en rl_zonas.json, el semáforo envía cada segundo sus luces y la
+# decisión del agente por la misma conexión; se guardan en pub.semaforo para mostrarlos.
 #
-# Configuración: rl_zonas.json (junto a este archivo). Zonas: python definir_zonas.py
-# Solo Python estándar + lo que ya usa conteo4 (nada que instalar).
-# =============================================================================
+# Configuración: rl_zonas.json.
 import json
 import os
 import socket
@@ -60,7 +47,7 @@ POR_DEFECTO = {
     "fin_al_cerrar": False,
     "interfaz": True,
 }
-CATS = ["carro", "moto", "bus", "pesado", "especial"]     # orden de conteo4.ORDEN_CAT
+CATS = ["carro", "moto", "bus", "pesado", "especial"]     # mismo orden que conteo4.ORDEN_CAT
 
 
 def cargar_config(ruta=RUTA_CONFIG):
@@ -111,7 +98,7 @@ def _linea(msg):
 
 
 class EnlaceRL:
-    """Servidor del contrato v1. Se engancha a conteo4 con pub.suscribir_analisis()."""
+    """Servidor del enlace. Se conecta a conteo4 con pub.suscribir_analisis()."""
 
     def __init__(self, camaras, pub, cfg=None, log=print):
         self.cfg = cfg or cargar_config()
@@ -134,7 +121,7 @@ class EnlaceRL:
         sin_zona = [nombres[k] for k, z in self.zonas.items() if z is None]
         if sin_zona:
             self.log(f"AVISO: sin zona para {sin_zona}: se cuenta TODO el cuadro. Define los 60 m antes de la "
-                     f"línea de parada con definir_zonas.py.")
+                     f"línea de parada en 'zonas' de rl_zonas.json.")
         self.cats_ok = {CATS.index(c) for c in self.cfg["categorias"]}
         self._muestras = {k: deque(maxlen=200) for k in self.idx_calle}   # (t_cap, conteo)
         self._seq = 0
@@ -163,8 +150,8 @@ class EnlaceRL:
 
     # ------------------------------------------------------------ interfaz
     def _publicar_sem(self, **campos):
-        """Deja el estado del semáforo en pub.semaforo (lo leen cliente_nube y la ventana).
-        Se reemplaza el dict completo (asignación atómica entre hilos)."""
+        """Guarda el estado del semáforo en pub.semaforo. Se reemplaza el dict completo
+        (asignación atómica entre hilos)."""
         if not self.interfaz:
             return
         self._sem_base.update(campos)
@@ -176,7 +163,7 @@ class EnlaceRL:
         luces = msg.get("luces")
         if not (isinstance(luces, dict) and sorted(luces) == sorted(CALLES)
                 and all(v in ("V", "A", "R") for v in luces.values())):
-            return                                    # solo se muestra: no se corta por esto
+            return                                    # solo informativo
         estado = msg.get("estado")
         if not isinstance(estado, dict) or len(json.dumps(estado)) > 16384:
             estado = None
@@ -184,7 +171,7 @@ class EnlaceRL:
 
     # ------------------------------------------------------------ hilo de detección
     def _analisis(self, k, t_cap, ancho, alto, cajas):
-        """Tras CADA análisis de YOLO (hilo de detección): contar es barato (pocas cajas)."""
+        """Se ejecuta tras cada análisis de YOLO, en el hilo de detección."""
         if k not in self._muestras:
             return
         poli = self.zonas.get(k)
@@ -198,7 +185,7 @@ class EnlaceRL:
 
     # ------------------------------------------------------------ conteos a mandar
     def conteos(self, ahora=None):
-        """(t, {calle: n}) para enviar ahora, o (None, motivo) si alguna calle no tiene dato fresco."""
+        """(t, {calle: n}) para enviar, o (None, motivo) si alguna calle no tiene dato reciente."""
         ahora = time.time() if ahora is None else ahora
         limite = ahora - float(self.cfg["retraso_min_s"])
         max_edad = float(self.cfg["max_edad_s"])
@@ -238,7 +225,7 @@ class EnlaceRL:
                 break
             try:
                 self._sesion(sock, dir_)
-            except Exception as e:                    # nunca tumbar el conteo por el enlace
+            except Exception as e:                    # un error del enlace no detiene el conteo
                 self.log(f"Sesión terminada por error: {type(e).__name__}: {e}")
             finally:
                 self.estado["conectado"] = False
@@ -260,7 +247,7 @@ class EnlaceRL:
         buf = bytearray()
 
         def recibir(espera):
-            """Siguiente mensaje (dict) o None si no llegó en `espera` s. Lanza EOFError si cerró."""
+            """Siguiente mensaje (dict), o None si no llegó en `espera` s. EOFError si se cerró."""
             limite = time.monotonic() + espera
             while True:
                 i = buf.find(b"\n")
@@ -307,12 +294,12 @@ class EnlaceRL:
             calles = hola.get("calles")
             if not isinstance(calles, list) or sorted(map(str, calles)) != sorted(CALLES):
                 return error_y_cerrar(f"calles {calles!r}; este programa cuenta {list(CALLES)}")
-            # "listo" con conteos reales: hasta 8 s esperando el primero (YOLO arrancando)
+            # "listo" con conteos reales: hasta 8 s de espera mientras YOLO arranca
             limite = time.monotonic() + 8.0
             t, c = self.conteos()
             while t is None and time.monotonic() < limite and not self._parar.is_set():
                 if recibir(0.5) is not None:
-                    pass                                  # (nada que hacer con otros mensajes aquí)
+                    pass
                 t, c = self.conteos()
             if t is None:
                 self.log(f"Semáforo conectado pero aún no hay conteos ({c}). Cierro; reintentará en 5 s.")
@@ -337,7 +324,7 @@ class EnlaceRL:
                         return
                     if tipo == "luces":
                         if self.interfaz:
-                            self._llegan_luces(msg)       # solo para mostrarlo
+                            self._llegan_luces(msg)       # solo informativo
                         continue
                     if tipo == "hola":
                         continue
@@ -379,9 +366,9 @@ class EnlaceRL:
             h.join(timeout=3)
 
 
-# =============================================================================
-# Panel del semáforo para la ventana de conteo4 (--pantalla). Solo OpenCV + numpy.
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Panel del semáforo para la ventana de conteo4 (--pantalla)
+# ---------------------------------------------------------------------------
 _BGR = {"bg": (16, 17, 17), "s1": (25, 26, 26), "s2": (33, 35, 35), "borde": (43, 46, 46),
         "t1": (236, 239, 240), "t2": (183, 194, 195), "t3": (134, 142, 143),
         "V": (94, 183, 63), "A": (48, 160, 224), "R": (106, 106, 240), "azul": (229, 135, 57),
@@ -466,7 +453,7 @@ def dibujar_panel(sem, ancho=380):
     for y0, y1 in ((64, cy - a), (cy + a, 348)):
         for y in range(y0 + 4, y1 - 8, 18):
             cv2.line(img, (cx, y), (cx, y + 9), C["linea"], 1, AA)
-    # líneas de parada (carril de entrada de cada calle, circulación por la derecha)
+    # líneas de parada (carril de entrada de cada calle)
     cv2.line(img, (cx - a, cy - a - 3), (cx, cy - a - 3), C["t2"], 2)
     cv2.line(img, (cx, cy + a + 3), (cx + a, cy + a + 3), C["t2"], 2)
     cv2.line(img, (cx + a + 3, cy - a), (cx + a + 3, cy), C["t2"], 2)
@@ -547,7 +534,7 @@ def dibujar_panel(sem, ancho=380):
 
 
 class Extensiones:
-    """Varias extensiones de conteo4 juntas (envío a laptop/AWS + enlace RL): un solo .detener()."""
+    """Agrupa varias extensiones de conteo4 con un único detener()."""
 
     def __init__(self, *exts):
         self.exts = [e for e in exts if e is not None]
@@ -561,8 +548,7 @@ class Extensiones:
 
 
 def crear(camaras, pub):
-    """EnlaceRL según rl_zonas.json, o None si está desactivado o la configuración es inválida
-    (el conteo sigue igual sin semáforo)."""
+    """EnlaceRL según rl_zonas.json, o None si está desactivado o la configuración no es válida."""
     try:
         cfg = cargar_config()
     except (ValueError, OSError) as e:

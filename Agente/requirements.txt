@@ -3,5 +3,5 @@ opencv-python
 numpy
 pyyaml
 websockets
-lap            # ByteTrack (bytetrack_np.py), lo mismo que usaba Ultralytics
-# ultralytics  # OPCIONAL: solo si pones MOTOR = "ultralytics" en conteo4.py (carga torch, ~300 MB)
+lap            # asignación de ByteTrack (bytetrack_np.py)
+# ultralytics  # opcional, solo con MOTOR = "ultralytics" en conteo4.py

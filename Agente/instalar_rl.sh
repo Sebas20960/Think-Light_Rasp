@@ -1,33 +1,23 @@
 #!/usr/bin/env bash
-# =============================================================================
-# instalar_rl.sh  -  RL_CV_laptop_automatica: deja TODO funcionando solo en la Raspberry.
+# instalar_rl.sh
+# Instala el sistema en la Raspberry Pi como servicios de systemd:
+#   conteo4-rl   conteo con YOLO      (lanzar.py conteo   -> conteo4_laptop.py)
+#   semaforo-rl  semáforo con RL      (lanzar.py semaforo -> semaforo/principal_pi.py)
+#   agente-rl    control remoto desde la aplicación de la laptop
+# Al encender la Pi solo arranca el agente; el conteo y el semáforo se inician desde la laptop
+# o con "semaforo iniciar". Las opciones de cada programa están en opciones_pi.json.
 #
-# Crea 3 servicios (se reviven solos si se caen). Al encender la Pi SOLO arranca el agente: el
-# conteo y el semáforo esperan a que los inicies con el botón "Iniciar sistema" de la laptop
-# (o "semaforo iniciar" en la Pi).
-#   conteo4-rl   el CONTEO con YOLO   (lanzar.py conteo   -> conteo4_laptop.py + opciones)
-#   semaforo-rl  el SEMÁFORO con RL   (lanzar.py semaforo -> semaforo/principal_pi.py + opciones)
-#   agente-rl    el CONTROL REMOTO: la laptop prende/apaga/reinicia los dos de arriba, cambia
-#                sus opciones (modos) y ve sus mensajes (Modo avanzado -> pestaña Raspberry)
-# Las opciones de cada programa están en opciones_pi.json (las cambia la laptop).
+# Además:
+#   - verifica las dependencias de Python (ncnn, OpenCV, websockets; numpy y gpiozero para el
+#     semáforo, instalados con apt si faltan);
+#   - habilita sudo sin contraseña solo para manejar estos servicios, reboot y poweroff
+#     (/etc/sudoers.d/rl-agente);
+#   - crea el comando "semaforo" (/usr/local/bin/semaforo) con las órdenes de modo.sh;
+#   - detiene servicios de versiones anteriores que usarían el mismo puerto.
+# Se puede ejecutar varias veces; conserva las opciones.
 #
-# Uso (en la Pi, con el entorno virtual de YOLO ACTIVADO si usas uno):
-#     source ~/yolo_env/bin/activate        # (el nombre de tu entorno)
-#     cd ~/RL_CV_laptop_automatica/raspberry
-#     bash instalar_rl.sh
-#
-# Qué más hace:
-#   - Comprueba el python de YOLO (ncnn, OpenCV, websockets) y el del semáforo (python3 del
-#     sistema con numpy y gpiozero; si faltan, los instala con apt).
-#   - Permiso de sudo SIN clave SOLO para estas órdenes (/etc/sudoers.d/rl-agente):
-#     systemctl start/stop/restart/reset-failed de conteo4-rl y semaforo-rl, reboot y
-#     poweroff. Nada más.
-#   - Atajo "semaforo" (/usr/local/bin/semaforo): los comandos de modo.sh desde cualquier
-#     carpeta. "semaforo ayuda" muestra la lista.
-#   - Apaga los servicios viejos (conteo4, conteo4-laptop, conteo4-agente…): con dos conteos
-#     se contaría dos veces y chocarían en el puerto 5050.
-# Volver a ejecutarlo es seguro (actualiza los servicios y conserva las opciones).
-# =============================================================================
+# Uso (con el entorno virtual de YOLO activado):
+#   bash instalar_rl.sh
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 USUARIO="$(id -un)"
@@ -35,8 +25,8 @@ USUARIO="$(id -un)"
 if [ -n "${VIRTUAL_ENV:-}" ]; then PY="$VIRTUAL_ENV/bin/python"; else PY="${PYTHON:-$(command -v python3)}"; fi
 PY_SEM="/usr/bin/python3"
 
-# ¿Es una Raspberry Pi? En otro Linux (p. ej. una máquina virtual) no hay pines GPIO ni grupo
-# gpio: el semáforo corre con luces simuladas (--sin-hardware) y no se toca el grupo gpio.
+# Fuera de una Raspberry Pi (p. ej. una máquina virtual) no hay GPIO: el semáforo usa luces
+# simuladas (--sin-hardware).
 ES_PI=0
 if tr -d '\0' < /proc/device-tree/model 2>/dev/null | grep -qi raspberry; then ES_PI=1; fi
 if [ "$ES_PI" = 0 ]; then
@@ -68,7 +58,7 @@ if [ "$ES_PI" = 1 ] && getent group gpio > /dev/null && ! id -nG "$USUARIO" | gr
     REINICIAR_PI=1
 fi
 
-# ---- servicios viejos
+# ---- servicios anteriores
 for s in conteo4 conteo4-aws conteo4-laptop conteo4-nube conteo4-agente; do
     if systemctl list-unit-files 2>/dev/null | grep -q "^$s\.service"; then
         echo "==> Apagando el servicio viejo $s..."
@@ -76,7 +66,7 @@ for s in conteo4 conteo4-aws conteo4-laptop conteo4-nube conteo4-agente; do
     fi
 done
 
-# ---- opciones (si no existen, las normales)
+# ---- opciones (valores por defecto si no existen)
 if [ ! -f "$DIR/opciones_pi.json" ]; then
     "$PY_SEM" - "$DIR" <<'EOF'
 import json, sys
@@ -87,7 +77,7 @@ with open(O.RUTA, "w", encoding="utf-8") as f:
 print("==> Creado opciones_pi.json con las opciones normales")
 EOF
 fi
-# Sin pines GPIO (no es una Pi): el semáforo siempre con luces simuladas
+# sin GPIO: semáforo con luces simuladas
 if [ "$ES_PI" = 0 ]; then
     "$PY_SEM" - "$DIR" <<'PYEOF'
 import sys
@@ -109,7 +99,7 @@ EOF
 echo "==> Creando el servicio conteo4-rl..."
 sudo tee /etc/systemd/system/conteo4-rl.service > /dev/null <<EOF
 [Unit]
-Description=Conteo YOLO + enlace con el semaforo RL (RL_CV_laptop_automatica)
+Description=Conteo YOLO y enlace con el semaforo RL
 After=network-online.target
 Wants=network-online.target
 
@@ -119,7 +109,7 @@ WorkingDirectory=$DIR
 Environment=PYTHONUNBUFFERED=1
 ExecStart=$PY $DIR/lanzar.py conteo
 SyslogIdentifier=conteo
-# YOLO con prioridad algo menor: el semáforo nunca debe esperar por él
+# prioridad algo menor para YOLO: el semáforo no debe esperar
 Nice=5
 Restart=always
 RestartSec=5
@@ -143,32 +133,31 @@ WorkingDirectory=$DIR/semaforo
 Environment=PYTHONUNBUFFERED=1
 ExecStart=$PY_SEM $DIR/lanzar.py semaforo
 SyslogIdentifier=semaforo
-# prioridad de CPU ALTA: el reloj de 1 s (ámbar, verdes) no debe atrasarse aunque YOLO
-# use los 4 núcleos
+# prioridad alta: el reloj de 1 s del semáforo no debe atrasarse aunque YOLO use la CPU
 Nice=-10
-# SIGINT = Ctrl+C: principal_pi.py pone todo en ROJO y suelta los pines antes de salir
+# SIGINT: principal_pi.py pone todo en rojo y libera los pines antes de salir
 KillSignal=SIGINT
 TimeoutStopSec=10
 Restart=always
 RestartSec=5
-# código 0 = terminó bien (p. ej. la opción "Detener a los N s"): no se reinicia solo
+# código 0 = terminó normalmente (p. ej. duración fija): no se reinicia
 RestartPreventExitStatus=0
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-# ---- 3) agente (control remoto desde la laptop)
+# ---- 3) agente (control remoto)
 echo "==> Creando el servicio agente-rl..."
 sudo tee /etc/systemd/system/agente-rl.service > /dev/null <<EOF
 [Unit]
-Description=Agente RL_CV: control de la Pi desde el programa de la laptop
+Description=Agente: control de la Pi desde la laptop
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 User=$USUARIO
-# para leer los mensajes de los dos servicios (journalctl)
+# lectura del journal de los servicios
 SupplementaryGroups=systemd-journal
 WorkingDirectory=$DIR
 Environment=PYTHONUNBUFFERED=1
@@ -182,7 +171,7 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
-# ---- permiso de sudo sin clave, SOLO para estas órdenes
+# ---- sudo sin contraseña solo para estas órdenes
 echo "==> Permiso para que el agente maneje los servicios (/etc/sudoers.d/rl-agente)..."
 CMDS=""
 for u in conteo4-rl semaforo-rl; do
@@ -192,7 +181,7 @@ for u in conteo4-rl semaforo-rl; do
 done
 CMDS="$CMDS, $SC reboot, $SC poweroff"
 TMP="$(mktemp)"
-printf '# Creado por instalar_rl.sh (RL_CV_laptop_automatica): el agente maneja los servicios sin clave\n%s ALL=(root) NOPASSWD: %s\n' \
+printf '# Creado por instalar_rl.sh: el agente maneja los servicios sin clave\n%s ALL=(root) NOPASSWD: %s\n' \
     "$USUARIO" "${CMDS#, }" > "$TMP"
 if sudo visudo -cf "$TMP" > /dev/null; then
     sudo install -m 0440 -o root -g root "$TMP" /etc/sudoers.d/rl-agente
@@ -202,13 +191,13 @@ fi
 rm -f "$TMP"
 
 sudo systemctl daemon-reload
-# ---- atajo "semaforo": los comandos de modo.sh desde cualquier carpeta (semaforo ayuda)
+# ---- comando "semaforo" (órdenes de modo.sh)
 printf '#!/usr/bin/env bash\n# Creado por instalar_rl.sh: atajo para %s/modo.sh\nexec bash "%s/modo.sh" "$@"\n' \
     "$DIR" "$DIR" | sudo tee /usr/local/bin/semaforo > /dev/null
 sudo chmod 755 /usr/local/bin/semaforo
 echo "==> Atajo creado: semaforo ayuda  (lista de comandos)"
-# el agente arranca al encender la Pi; el conteo y el semáforo NO (los inicia la laptop). Si ya
-# estaban corriendo, se reinician para tomar los servicios nuevos; si no, siguen apagados.
+# el agente arranca con la Pi; el conteo y el semáforo no. Si ya estaban activos se reinician
+# para tomar la nueva configuración.
 for s in conteo4-rl semaforo-rl; do
     sudo systemctl disable "$s" > /dev/null 2>&1 || true
     sudo systemctl try-restart "$s" || true

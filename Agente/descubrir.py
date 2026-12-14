@@ -1,18 +1,10 @@
-# =============================================================================
-# descubrir.py  -  La Raspberry encuentra SOLA la laptop en la red local: no hay que escribir
-# su IP en ningún lado.
+# descubrir.py
+# Descubrimiento automático de la laptop en la red local.
 #
-# El programa de la laptop (laptop/interfaz) anuncia cada segundo por UDP broadcast, puerto
-# 37020: "soy el Monitor de tráfico, recibo en el puerto 8000". Aquí se escucha ese anuncio y
-# se toma la IP de quien lo mandó (la que la Pi de verdad puede alcanzar, aunque la laptop
-# tenga varias redes). Si el router le cambia la IP a la laptop, la Pi se entera sola.
-#
-# El anuncio NO lleva el token, solo una huella de él: la Pi solo acepta laptops con el MISMO
-# token (así dos grupos en la misma red no se mezclan).
-#
-# Lo usa conteo4_laptop.py cuando LAPTOP_URL = "auto" y las cámaras "auto:8080"... de conteo4.py.
-# Solo Python estándar.
-# =============================================================================
+# La aplicación de la laptop envía un anuncio UDP broadcast cada segundo (puerto 37020)
+# con el puerto de su servidor WebSocket. Se toma la IP de origen del paquete, de modo que
+# la Pi sigue a la laptop aunque cambie de dirección. El anuncio lleva una huella del token,
+# no el token, y solo se aceptan laptops configuradas con el mismo token.
 import hashlib
 import json
 import socket
@@ -21,7 +13,7 @@ import time
 
 PUERTO = 37020
 TIPO = "monitor_trafico"
-OLVIDAR_S = 10.0          # si la laptop actual calla esto, se acepta otra (u otra IP de la misma)
+OLVIDAR_S = 10.0          # tras este silencio se acepta otra laptop
 
 
 def huella(token):
@@ -33,11 +25,11 @@ class Buscador:
         self._huella = huella(token)
         self._log = log
         self._lock = threading.Lock()
-        self.ip = None            # IP de la laptop (None = aún no la encuentro)
+        self.ip = None            # None mientras no se haya encontrado
         self.puerto_ws = 8000
         self.nombre = None
         self._t = 0.0             # último anuncio aceptado (monotonic)
-        self._otro_token = None   # aviso: hay una laptop pero con otro token
+        self._otro_token = None   # para avisar una sola vez de una laptop con otro token
         threading.Thread(target=self._escuchar, name="descubrir", daemon=True).start()
 
     def _escuchar(self):
@@ -81,12 +73,12 @@ class Buscador:
                           f"recibe en el puerto {puerto}")
 
     def ip_laptop(self):
-        """IP de la laptop o None si todavía no la encontré (se mantiene la última conocida)."""
+        """IP de la laptop, o None si aún no se encontró."""
         with self._lock:
             return self.ip
 
     def url_ws(self):
-        """ws://IP:PUERTO/ws/pi de la laptop, o None."""
+        """URL ws://IP:PUERTO/ws/pi de la laptop, o None."""
         with self._lock:
             return f"ws://{self.ip}:{self.puerto_ws}/ws/pi" if self.ip else None
 

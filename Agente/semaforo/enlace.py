@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-enlace.py - Contrato de mensajes entre la Pi (principal_pi.py) y la fuente de conteos.
+enlace.py - Contrato de mensajes entre el semáforo (principal_pi.py) y la fuente de conteos.
 
-La Pi no sabe quién le manda los conteos: hoy es puente_sumo.py (SUMO en la PC); después será
-el programa de YOLO en la misma Pi. Cualquier programa que cumpla este contrato le sirve, igual
-que interfaz_sim.py lo es para el entrenamiento. Ocultar detrás de una interfaz lo que puede
-cambiar es el criterio de modularización de Parnas (1972); aplicarlo a este mensaje es
-adaptación propia.
-
-Solo Python estándar (va en la Pi y en la PC).
+La fuente puede ser el conteo de YOLO en la Pi o un simulador (SUMO) en la PC; el semáforo
+solo depende de este contrato. Solo usa la biblioteca estándar.
 
 TRANSPORTE
   TCP, un objeto JSON (UTF-8) por línea. La fuente escucha y la Pi se conecta: cambiar de fuente

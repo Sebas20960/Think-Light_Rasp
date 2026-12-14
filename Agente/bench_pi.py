@@ -1,18 +1,10 @@
-# =============================================================================
-# bench_pi.py  -  Mide en TU Raspberry cuántas inferencias por segundo da YOLO (ncnn) con
-# 1, 2, 3 y 4 trabajadores y con bf16, y te dice qué poner en conteo4.py / motor_ncnn.py.
+# bench_pi.py
+# Mide las inferencias por segundo de YOLO (ncnn) en la Pi con 1 a 4 trabajadores, con y sin
+# bf16. También registra temperatura y throttling.
 #
-# Uso (en la Pi, con el conteo DETENIDO para que no compitan):
-#     sudo systemctl stop conteo4-rl            (si lo tienes como servicio)
-#     python bench_pi.py                        (cuadro sintético: mide solo velocidad)
-#     python bench_pi.py --camara 192.168.1.33:8080   (un cuadro real: también compara las
-#                                                      detecciones de bf16 con las normales)
-#     python bench_pi.py --segundos 15          (más largo = más exacto; por defecto 8 s)
-#     sudo systemctl start conteo4-rl           (al terminar)
-#
-# Mira también la temperatura y si la Pi se está frenando (throttling): si pasa, las cifras
-# bajan y el script te lo avisa (ponle disipador/ventilador).
-# =============================================================================
+# Ejecutar con el conteo detenido:
+#   python bench_pi.py --segundos 15
+#   python bench_pi.py --camara 192.168.1.33:8080   (compara detecciones fp32 / bf16)
 import argparse
 import os
 import platform
@@ -51,7 +43,7 @@ def mhz():
 
 
 def frenada():
-    """Texto si la Pi se frenó (vcgencmd get_throttled), o ''."""
+    """Descripción del throttling (vcgencmd get_throttled), o ''."""
     try:
         r = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=3)
         v = int(r.stdout.strip().split("=")[1], 16)
@@ -96,7 +88,7 @@ def medir(n_trab, img, segundos, bf16, nc):
     fin = threading.Event()
 
     def correr(k, m):
-        if len(nucleos) >= n_trab > 1:       # como en conteo4: normales en 1.., el 4º en el 0
+        if len(nucleos) >= n_trab > 1:       # mismo reparto de núcleos que conteo4
             try:
                 nuc = nucleos[k + 1] if k + 1 < len(nucleos) else nucleos[0]
                 os.sched_setaffinity(threading.get_native_id(), {nuc})
@@ -125,8 +117,7 @@ def main():
     a = ap.parse_args()
 
     maq = platform.machine()
-    bits = struct.calcsize("P") * 8         # [OPT] el del propio Python: con kernel de 64 bits y
-                                            # sistema de 32, 'uname -m' dice aarch64 igual
+    bits = struct.calcsize("P") * 8         # bits del intérprete; uname -m no distingue un userland de 32 bits
     print(f"Equipo: {maq}, {os.cpu_count()} núcleos, Python {platform.python_version()} ({bits} bits)")
     try:
         import ncnn
@@ -149,7 +140,7 @@ def main():
     bf = medir(mejor_n, img, a.segundos, True, nc)
     print(f"  {mejor_n} trabajadores + bf16: {bf:5.1f} inf/s")
 
-    # bf16: ¿cambia lo que se detecta?
+    # comparación de detecciones fp32 / bf16
     m32 = MotorNCNN(RUTA, 320, 1, nc=nc, bf16=False).predecir(img, 0.4).boxes
     m16 = MotorNCNN(RUTA, 320, 1, nc=nc, bf16=True).predecir(img, 0.4).boxes
 

@@ -1,40 +1,26 @@
-# =============================================================================
-# motor_ncnn.py  -  YOLO (exportado a NCNN por Ultralytics) ejecutado DIRECTO con ncnn,
-# sin pasar por model.predict() de Ultralytics. Lo usa conteo4.py (MOTOR = "ncnn").
+# motor_ncnn.py
+# Inferencia de YOLO (exportado a NCNN) directamente con ncnn, sin Ultralytics.
 #
-# Por qué es más rápido en la Raspberry Pi 4:
-#   1) Sin el pre/post-proceso de Ultralytics (torch, LetterBox, Results...): eso costaba
-#      ~15-30 ms por inferencia en la Pi, solo en Python.
-#   2) Entrada RECTANGULAR: un cuadro 16:9 reducido a 320x180 se analiza como 320x192 (solo
-#      se rellenan 12 filas), no como 320x320 (140 filas grises que YOLO igual procesaba).
-#      Son ~40 % menos cálculos con el mismo modelo y la misma resolución útil. Ultralytics
-#      no puede hacerlo con NCNN porque el modelo exportado trae las "anclas" fijas para
-#      320x320; aquí se leen las salidas de las 3 escalas ANTES de esa parte fija y la
-#      decodificación (DFL + anclas) se hace con numpy, solo para las cajas candidatas.
-#   3) La caja final y la NMS se calculan con numpy sobre pocas candidatas (microsegundos).
-#
-# Si el modelo no tiene la forma esperada, usa la salida normal "out0" con 320x320
-# (igual que Ultralytics). Y si ncnn falla del todo, conteo4.py vuelve a Ultralytics.
-# =============================================================================
+# - Pre y postproceso en numpy, sin torch.
+# - Entrada rectangular: un cuadro 16:9 se procesa como 320x192 en lugar de 320x320
+#   (~40 % menos cómputo). Para eso se leen las salidas de las tres escalas antes de la
+#   decodificación fija del modelo exportado y la decodificación DFL se hace aquí.
+# - Si el modelo no tiene la estructura esperada se usa la salida "out0" a 320x320.
 import os
 
 import cv2
 import numpy as np
 
 REG_MAX = 16
-RELLENO = 114          # gris del "letterbox" (el mismo que usa Ultralytics)
-OPENMP_BLOCKTIME = None   # None = el de ncnn (20 ms girando tras cada capa); ver conteo4.py
-BF16 = True               # True = pesos y capas intermedias en bfloat16 (mitad de memoria que mover).
-                          # Medido con bench_pi.py en la Pi 4 del proyecto (14-dic-2026): +12 a +37 %
-                          # de inferencias por segundo y las mismas detecciones en el cuadro de prueba.
-                          # Cambia un poco los puntajes: si los conteos se ven distintos, vuelve a False.
-# [OPT] NMS con OpenCV (C++). Misma regla y mismo orden que la versión numpy (comprobado con los
-# videos de prueba: cajas idénticas). Si tu OpenCV no trae el módulo dnn, se usa numpy solo.
+RELLENO = 114          # gris de relleno del letterbox
+OPENMP_BLOCKTIME = None   # None = valor por defecto de ncnn
+BF16 = True               # pesos y activaciones en bfloat16
+                          # NMS con OpenCV (cv2.dnn) si está disponible; si no, implementación en numpy.
 _NMS_CV = hasattr(cv2, "dnn") and hasattr(cv2.dnn, "NMSBoxes")
 
 
 class _BoxesNP:
-    """Lo mínimo de ultralytics.engine.results.Boxes que usan conteo4 y ByteTrack, en numpy.
+    """Subconjunto de ultralytics.engine.results.Boxes en numpy.
     data: (N, 6) float32 = x1, y1, x2, y2, conf, cls."""
 
     def __init__(self, data):
@@ -120,7 +106,7 @@ def _blobs_por_escala(capas, nc):
             clase.append((n_anclas, ent[0]))
     if len(caja) != 3 or len(clase) != 3:
         return None
-    caja.sort(reverse=True)                  # más anclas = stride más chico (8, 16, 32)
+    caja.sort(reverse=True)                  # más anclas = stride menor
     clase.sort(reverse=True)
     if [a for a, _ in caja] != [a for a, _ in clase]:
         return None
@@ -128,20 +114,17 @@ def _blobs_por_escala(capas, nc):
 
 
 def _nms(cajas, puntajes, iou, max_det):
-    """NMS voraz (agnóstica). cajas (N,4) xyxy. Devuelve índices ordenados por puntaje.
-    [OPT] Con OpenCV (C++, ~20x más rápido que el bucle de Python y sin tomar el GIL):
-    mismo orden (por puntaje, estable) y misma regla (se descarta si IoU > iou). Si OpenCV
-    no la tiene, el bucle en numpy de siempre."""
+    """NMS voraz agnóstica. cajas (N,4) xyxy. Devuelve índices ordenados por puntaje."""
     global _NMS_CV
     if _NMS_CV and len(puntajes) > 1:
         try:
             xywh = cajas.astype(np.float64, copy=True)
             xywh[:, 2:] -= xywh[:, :2]
-            # umbral 0: todos los puntajes ya pasaron conf (> 0); OpenCV 5 no acepta negativos
+            # umbral 0: los puntajes ya superaron conf
             idx = cv2.dnn.NMSBoxes(xywh, puntajes.astype(np.float32), 0.0, float(iou))
             return np.asarray(idx, dtype=np.int64).reshape(-1)[:max_det]
         except (cv2.error, TypeError, ValueError) as e:
-            _NMS_CV = False                     # una vez basta: desde ahora, numpy
+            _NMS_CV = False                     # en adelante, numpy
             print(f"[MODELO] NMS de OpenCV no disponible ({type(e).__name__}); uso numpy.")
     return _nms_np(cajas, puntajes, iou, max_det)
 
@@ -169,8 +152,7 @@ def _nms_np(cajas, puntajes, iou, max_det):
 
 
 def _ajustar_param(txt, imgsz, H, W):
-    """Copia del .param con los Reshape "espaciales" ajustados de imgsz x imgsz a H x W:
-    0=n*n -> (H/st)*(W/st) y 0=n 1=n -> 0=W/st 1=H/st, con n = imgsz/st (st = 8, 16, 32)."""
+    """Copia del .param con los Reshape espaciales ajustados de imgsz x imgsz a H x W."""
     escalas = {st: imgsz // st for st in (32, 16, 8) if imgsz % st == 0}
     lineas = txt.splitlines()
     for k, linea in enumerate(lineas):
@@ -192,10 +174,11 @@ def _ajustar_param(txt, imgsz, H, W):
 
 
 class MotorNCNN:
-    """
-    det = MotorNCNN(carpeta_modelo, imgsz=320, hilos=3)
-    r = det.predecir(img_bgr, conf=0.15, iou=0.5, max_det=50, clases=[0,1,2,3,4], agnostico=True)
-    r.boxes.xyxy / .conf / .cls (numpy), en píxeles de img_bgr.
+    """Detector YOLO sobre ncnn.
+
+    det = MotorNCNN(carpeta_modelo, imgsz=320, hilos=1)
+    r = det.predecir(img_bgr, conf=0.15, iou=0.5, max_det=50)
+    r.boxes.xyxy / .conf / .cls en píxeles de img_bgr.
     """
 
     def __init__(self, carpeta, imgsz=320, hilos=3, nc=None, rectangular=True, bf16=None):
@@ -207,7 +190,7 @@ class MotorNCNN:
         if not (os.path.isfile(param) and os.path.isfile(binario)):
             raise FileNotFoundError(f"No encuentro model.ncnn.param/.bin en {carpeta}")
         capas = _leer_param(param)
-        if nc is None:                           # nº de clases: metadata.yaml o el .param
+        if nc is None:                           # número de clases desde metadata.yaml o el .param
             try:
                 nc = len(nombres_de_metadata(carpeta)) or None
             except Exception:
@@ -227,23 +210,22 @@ class MotorNCNN:
         self._anclas = {}                         # (alto, ancho) -> (puntos (N,2), stride (N,))
         self._mascaras = {}                       # clases pedidas -> máscara de logits
         self._mat_norm = [1 / 255.0] * 3
-        self.net = self._red(self.imgsz, self.imgsz)   # la cuadrada siempre (y valida el modelo)
+        self.net = self._red(self.imgsz, self.imgsz)   # red cuadrada (también valida el modelo)
 
     def _red(self, H, W):
-        """Red para una entrada H x W. El bloque de atención de YOLO11 (C2PSA) trae tamaños
-        fijos para imgsz x imgsz (p. ej. Reshape 10x10 a 320): se ajustan al tamaño real.
-        Se crea UNA vez por tamaño (normalmente uno solo: todas las cámaras 16:9)."""
+        """Red para una entrada H x W. Los Reshape del bloque C2PSA se ajustan al tamaño real.
+        Se crea una vez por tamaño."""
         red = self._redes.get((H, W))
         if red is not None:
             return red
-        if len(self._redes) >= 6:                 # tamaños raros: no llenar la RAM
+        if len(self._redes) >= 6:                 # límite de tamaños en memoria
             self._redes.pop(next(k for k in self._redes if k != (self.imgsz, self.imgsz)))
         txt = self._param_txt if (H, W) == (self.imgsz, self.imgsz) else _ajustar_param(
             self._param_txt, self.imgsz, H, W)
         red = self.ncnn.Net()
         red.opt.use_vulkan_compute = False
         red.opt.num_threads = self.hilos
-        if self.openmp_blocktime is not None:      # ms que los hilos esperan girando (ncnn: 20)
+        if self.openmp_blocktime is not None:      # ms de espera activa de los hilos
             red.opt.openmp_blocktime = int(self.openmp_blocktime)
         if self.bf16:
             red.opt.use_bf16_storage = True
@@ -267,8 +249,8 @@ class MotorNCNN:
 
     # ---------------------------------------------------------------- preparación
     def _letterbox(self, img):
-        """Reduce (si hace falta) y rellena hasta un múltiplo de 32 (rectangular) o hasta
-        imgsz x imgsz. Devuelve (img_lista, escala, pad_x, pad_y)."""
+        """Escala y rellena hasta un múltiplo de 32 (rectangular) o hasta imgsz x imgsz.
+        Devuelve (img, escala, pad_x, pad_y)."""
         h, w = img.shape[:2]
         s = self.imgsz
         e = min(s / h, s / w)
@@ -324,7 +306,7 @@ class MotorNCNN:
             return Resultado(np.zeros((0, 6), dtype=np.float32))
         if agnostico:
             keep = _nms(cajas, puntajes, iou, max_det)
-        else:                                    # NMS por clase: se separan las clases en el plano
+        else:                                    # NMS por clase: desplaza cada clase en el plano
             keep = _nms(cajas + (cls.astype(np.float32) * 7680.0)[:, None], puntajes, iou, max_det)
         cajas, puntajes, cls = cajas[keep], puntajes[keep], cls[keep]
         # de vuelta a píxeles de la imagen original
@@ -349,7 +331,7 @@ class MotorNCNN:
             logits_o_prob = logits_o_prob + m
         cls = logits_o_prob.argmax(1)
         mejor = logits_o_prob[np.arange(len(cls)), cls]
-        if not ya_prob:                          # umbral en logit: sigmoide solo de las que pasan
+        if not ya_prob:                          # umbral en logit: la sigmoide solo se calcula para las candidatas
             umbral = np.log(conf / (1 - conf)) if 0 < conf < 1 else -np.inf
             idx = np.nonzero(mejor > umbral)[0]
             return idx, 1.0 / (1.0 + np.exp(-mejor[idx])), cls[idx]
@@ -369,10 +351,8 @@ class MotorNCNN:
         return m
 
     def _decodificar_escalas(self, ex, H, W, conf, clases):
-        # [OPT] Primero las CLASES de las 3 escalas; la rama de CAJAS de una escala solo se
-        # calcula si en ella hay alguna candidata (ncnn calcula las capas bajo demanda). En los
-        # videos de prueba la escala 32 (vehículos muy grandes) no tiene ninguna en ~80 % de los
-        # cuadros: son 2 convoluciones 3x3 menos. Mismos números que antes, en el mismo orden.
+        # Se calculan primero las clases de las tres escalas; la rama de cajas de una escala
+        # solo se evalúa si tiene candidatas (ncnn calcula las capas bajo demanda).
         umbral = np.log(conf / (1 - conf)) if 0 < conf < 1 else -np.inf
         mascara = self._mascara_clases(clases)
         sel_i, sel_p, sel_c, sel_d = [], [], [], []
@@ -381,12 +361,12 @@ class MotorNCNN:
             r1, m_cls = ex.extract(b_clase)
             if r1 != 0:
                 raise RuntimeError(f"ncnn no pudo extraer {b_clase}")
-            c = np.array(m_cls).reshape(self.nc, -1)   # (nc, n) copia: el Mat se libera
+            c = np.array(m_cls).reshape(self.nc, -1)   # copia: el Mat se libera
             if mascara is not None:
                 c = c + mascara
             cls = c.argmax(0)
             mejor = c.max(0)
-            idx = np.flatnonzero(mejor > umbral)        # umbral en logit: sigmoide solo de esas
+            idx = np.flatnonzero(mejor > umbral)        # umbral en logit
             if len(idx):
                 r2, m_box = ex.extract(b_caja)
                 if r2 != 0:

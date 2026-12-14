@@ -1,30 +1,19 @@
-# =============================================================================
-# agente.py  -  "Control remoto" de la Raspberry desde la laptop (corre SIEMPRE, como servicio).
+# agente.py
+# Servicio de control remoto de la Raspberry Pi desde la aplicación de la laptop.
 #
-# Es un programa chico (~20 MB de RAM, casi 0 % de CPU, NO carga YOLO) que:
-#   - Encuentra solo la laptop (el mismo anuncio UDP que usa el conteo: descubrir.py) y se
-#     conecta a su programa por ws://LAPTOP:8000/ws/agente con el MISMO token. No hace falta
-#     escribir ninguna IP ni usar SSH.
-#   - Recibe órdenes de la interfaz (Modo avanzado -> pestaña Raspberry):
-#         iniciar / detener / reiniciar el CONTEO (servicio conteo4-rl) y el SEMÁFORO
-#         (servicio semaforo-rl), cambiar sus opciones (modos), probar el semáforo
-#         (principal_pi.py --probar), reiniciar o apagar la Pi.
-#   - Manda a la laptop el estado de los dos programas, la temperatura, la RAM, etc., y los
-#     mensajes de los dos programas en vivo (los lee del journal de systemd).
+# Proceso liviano (no carga YOLO) que:
+#   - encuentra la laptop en la red (descubrir.py) y se conecta a ws://LAPTOP:8000/ws/agente;
+#   - recibe órdenes de la pestaña Raspberry: iniciar, detener o reiniciar los servicios
+#     conteo4-rl y semaforo-rl, cambiar sus opciones, probar el semáforo, reiniciar o apagar la Pi;
+#   - envía el estado de los servicios, temperatura, RAM y los mensajes del journal.
 #
-# El agente NO corre los programas: los prende y apaga como servicios. Así, si el agente se
-# cae, el semáforo sigue funcionando igual (y systemd revive al agente a los 5 s).
-# Iniciar = "systemctl start", Detener = "systemctl stop". Al encender la Pi solo arranca el
-# agente: el conteo y el semáforo esperan al botón "Iniciar sistema" de la laptop.
+# El agente no ejecuta los programas, solo maneja sus servicios con systemctl; si el agente
+# falla, el semáforo sigue funcionando.
 #
-# Uso: lo instala instalar_rl.sh como servicio "agente-rl". A mano:
-#     python agente.py                      (normal, en la Pi)
-#     python agente.py --laptop 192.168.1.33[:8000]   (IP fija, si la red bloquea el anuncio)
-#     python agente.py --token-laptop CLAVE  (por defecto el de conteo4_laptop.py)
-#     python agente.py --simular [--laptop localhost]  (en la PC: servicios de mentira, para
-#                                            probar la interfaz sin la Pi)
-# Requisito: pip install websockets (ya está en requirements.txt)
-# =============================================================================
+# Uso:
+#   python agente.py
+#   python agente.py --laptop 192.168.1.33[:8000]
+#   python agente.py --simular --laptop localhost     (servicios simulados, para pruebas en PC)
 import collections
 import json
 import os
@@ -43,11 +32,11 @@ import opciones_pi as O          # noqa: E402
 
 VERSION = 1
 SERVICIOS = {"conteo": "conteo4-rl", "semaforo": "semaforo-rl"}
-RUTA_CONFIG = os.path.join(AQUI, "agente_config.json")   # lo escribe instalar_rl.sh
+RUTA_CONFIG = os.path.join(AQUI, "agente_config.json")   # generado por instalar_rl.sh
 INTERVALO_ESTADO = 2.0           # s entre mensajes de estado a la laptop
 LINEAS_LOG = 1500                # mensajes que se guardan para mostrar al conectarse
 LINEAS_AL_CONECTAR = 600
-TIEMPO_SYSTEMCTL = 45            # s máximos de una orden (detener el conteo tarda hasta 20 s)
+TIEMPO_SYSTEMCTL = 45            # s máximos por orden
 TIEMPO_PRUEBAS = 600             # s máximos de principal_pi.py --probar
 PERMITIR_APAGAR = True           # aceptar "reiniciar_pi" / "apagar_pi"
 ES_WINDOWS = os.name == "nt"
@@ -57,9 +46,9 @@ def _ahora():
     return time.time()
 
 
-# =============================================================================
-# SISTEMA (sin dependencias: /proc y /sys de Linux)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Sistema (/proc y /sys)
+# ---------------------------------------------------------------------------
 _throttled = {"t": 0.0, "v": None}
 
 
@@ -106,8 +95,8 @@ def info_sistema():
         d["disco_libre_gb"] = round(shutil.disk_usage(AQUI).free / 1e9, 1)
     except OSError:
         pass
-    # vcgencmd cada 30 s: 0x0 = todo bien; bit 0 = bajo voltaje ahora, bit 2 = frenada ahora,
-    # bit 3 = límite de temperatura ahora; bits 16-19 = "pasó desde que encendió"
+    # vcgencmd get_throttled: bit 0 bajo voltaje, bit 2 frecuencia limitada, bit 3 límite térmico;
+    # bits 16-19: lo mismo desde el arranque
     ahora = time.time()
     if ahora - _throttled["t"] > 30 and shutil.which("vcgencmd"):
         _throttled["t"] = ahora
@@ -134,9 +123,9 @@ def _cargar_config():
             "py_semaforo": d.get("py_semaforo") or "/usr/bin/python3"}
 
 
-# =============================================================================
-# SERVICIOS REALES (systemd)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Servicios (systemd)
+# ---------------------------------------------------------------------------
 class Systemd:
     simulado = False
 
@@ -148,7 +137,7 @@ class Systemd:
         self._t_sudo = 0.0
         threading.Thread(target=self._seguir_journal, name="journal", daemon=True).start()
 
-    # ---- lectura (sin sudo)
+    # lectura (sin sudo)
     def estado(self, prog):
         unidad = SERVICIOS[prog]
         props = ("LoadState", "ActiveState", "SubState", "UnitFileState", "NRestarts",
@@ -174,14 +163,14 @@ class Systemd:
             except ValueError:
                 return 0
         return {"instalado": kv.get("LoadState") == "loaded",
-                "activo": kv.get("ActiveState") or "?",          # active/activating/inactive/failed…
-                "sub": kv.get("SubState") or "",                  # running/auto-restart/dead…
+                "activo": kv.get("ActiveState") or "?",          # active / activating / inactive / failed
+                "sub": kv.get("SubState") or "",                  # running / auto-restart / dead
                 "habilitado": kv.get("UnitFileState") == "enabled",
                 "reinicios": entero("NRestarts"), "pid": entero("ExecMainPID") or None,
                 "desde": desde, "codigo": entero("ExecMainStatus"), "resultado": kv.get("Result") or ""}
 
     def revisar_sudo(self, forzar=False):
-        """¿Puedo usar sudo sin clave para los servicios? (lo agrega instalar_rl.sh)."""
+        """True si sudo sin contraseña está habilitado para los servicios."""
         if not forzar and time.monotonic() - self._t_sudo < 60 and self.sudo_ok is not None:
             return self.sudo_ok
         self._t_sudo = time.monotonic()
@@ -193,7 +182,7 @@ class Systemd:
             self.sudo_ok = False
         return self.sudo_ok
 
-    # ---- acciones (con sudo sin clave)
+    # acciones (sudo sin contraseña)
     def _sudo(self, *args):
         try:
             r = subprocess.run(["sudo", "-n", self.cfg["systemctl"], *args], capture_output=True,
@@ -233,12 +222,12 @@ class Systemd:
         return True, lambda: subprocess.Popen(["sudo", "-n", self.cfg["systemctl"], verbo])
 
     def correr_pruebas(self, linea):
-        """principal_pi.py --probar con el python del semáforo. Devuelve el código de salida."""
+        """Ejecuta principal_pi.py --probar. Devuelve el código de salida."""
         script = os.path.join(AQUI, "semaforo", "principal_pi.py")
         cmd = [self.cfg["py_semaforo"], "-u", script, "--probar"]
         return _correr_y_leer(cmd, os.path.dirname(script), linea)
 
-    # ---- mensajes de los dos servicios (journal)
+    # mensajes de los servicios (journal)
     def _seguir_journal(self):
         unidades = {v: k for k, v in SERVICIOS.items()}
         while True:
@@ -277,7 +266,7 @@ class Systemd:
                 for parte in msg.splitlines() or [""]:
                     self.anotar(prog, parte, t)
             p.wait()
-            time.sleep(5)                                       # journalctl se cerró: reintento
+            time.sleep(5)                                       # journalctl terminó: reintentar
 
     def _errores_journal(self, p):
         for linea in p.stderr:
@@ -309,9 +298,9 @@ def _correr_y_leer(cmd, carpeta, linea, timeout=TIEMPO_PRUEBAS):
         reloj.cancel()
 
 
-# =============================================================================
-# SERVICIOS SIMULADOS (--simular: para probar la interfaz en la PC, sin la Pi)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Servicios simulados (--simular)
+# ---------------------------------------------------------------------------
 class Simulado:
     simulado = True
 
@@ -385,16 +374,16 @@ class Simulado:
                                         f"E:{'R' if k % 60 < 30 else 'V'} O:{'R' if k % 60 < 30 else 'V'}")
 
 
-# =============================================================================
-# CONEXIÓN CON LA LAPTOP
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Conexión con la laptop
+# ---------------------------------------------------------------------------
 class Conexion:
-    """Un hilo: WebSocket a ws://LAPTOP/ws/agente, reconexión, cola de salida propia (solo este
-    hilo escribe en el socket). Las órdenes que llegan van a la cola del agente."""
+    """Hilo con el WebSocket a ws://LAPTOP/ws/agente: reconexión y cola de salida propia.
+    Las órdenes recibidas pasan a la cola del agente."""
 
     def __init__(self, agente, obtener_url, token):
         self.agente = agente
-        self.obtener_url = obtener_url        # fn -> url actual (puede cambiar) o ""
+        self.obtener_url = obtener_url        # fn -> URL actual o ""
         self.token = token
         self.conectado = False
         self.salida = queue.Queue(maxsize=1000)
@@ -468,12 +457,12 @@ class Conexion:
                     break
 
 
-# =============================================================================
-# AGENTE
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Agente
+# ---------------------------------------------------------------------------
 class Agente:
     def __init__(self, simular=False, laptop=None, token=None):
-        import conteo4_laptop as cfg       # solo constantes (no carga YOLO)
+        import conteo4_laptop as cfg       # solo constantes
         self.token = cfg.LAPTOP_TOKEN if token is None else token
         self._laptop_cli = laptop
         self.ordenes = queue.Queue()
@@ -499,8 +488,7 @@ class Agente:
             self._nuevas.append(entrada)
 
     def _url_laptop(self):
-        """ws://IP:PUERTO/ws/agente de la laptop: la de --laptop, la IP fija de las opciones del
-        conteo, o la que se anuncia en la red."""
+        """ws://IP:PUERTO/ws/agente: la de --laptop, la IP fija de las opciones o la anunciada."""
         fija = self._laptop_cli
         if fija is None:
             lap = O.cargar()[0]["conteo"]["laptop"]
@@ -522,7 +510,7 @@ class Agente:
             e["comando"] = O.comando(p, opc[p])
             programas[p] = e
         sistema = info_sistema()
-        if self.serv.simulado and sistema["temp"] is None:        # la PC no tiene /proc ni /sys
+        if self.serv.simulado and sistema["temp"] is None:        # sin /proc ni /sys en la PC
             k = int(time.time() / 7)
             sistema.update(host="pi-simulada", temp=56.0 + k % 6, ram_libre_mb=2900 - (k % 9) * 10,
                            ram_total_mb=3790, carga=[2.1, 2.3, 2.2], encendida_s=int(time.time()) % 86400,
@@ -548,12 +536,12 @@ class Agente:
 
     # ---------------------------------------------------------------- órdenes
     def _trabajador(self):
-        """Ejecuta las órdenes de a una (systemctl puede tardar hasta ~20 s en detener el conteo)."""
+        """Ejecuta las órdenes de una en una (detener el conteo puede tardar ~20 s)."""
         while True:
             d = self._trabajo.get()
             try:
                 self._atender(d)
-            except Exception as e:                 # una orden rara no tumba al agente
+            except Exception as e:                 # una orden inválida no detiene al agente
                 self.responder(d, False, f"{type(e).__name__}: {e}")
             finally:
                 self.ocupado = None
@@ -617,7 +605,7 @@ class Agente:
             self.responder(d, True, "Reiniciando la Raspberry… vuelve en ~1 minuto." if verbo == "reboot"
                            else "Apagando la Raspberry… Espera ~20 s antes de desenchufarla.")
             self.conexion.enviar(self.mensaje_estado())
-            time.sleep(1.5)                     # que salgan los mensajes
+            time.sleep(1.5)                     # esperar a que salgan los mensajes
             hacer()
             return None
         return self.responder(d, False, f"Orden desconocida: {accion!r}")
@@ -652,7 +640,7 @@ class Agente:
                 self.conexion.enviar({"tipo": "log", "lineas": lineas})
             elif self._nuevas and not self.conexion.conectado:
                 with self._lock_log:
-                    self._nuevas.clear()            # quedan en _log: se mandan al conectarse
+                    self._nuevas.clear()            # se conservan en _log y se envían al conectar
             if self.conexion.conectado and time.monotonic() - self._t_estado >= INTERVALO_ESTADO:
                 self._t_estado = time.monotonic()
                 self.conexion.enviar(self.mensaje_estado())

@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-# =============================================================================
-# lanzar.py  -  Arranca un programa de la Pi con las opciones guardadas en opciones_pi.json.
+# lanzar.py
+# Arranca el conteo o el semáforo con las opciones de opciones_pi.json.
+# Lo usan los servicios conteo4-rl y semaforo-rl. El proceso se reemplaza por el programa
+# (os.execv) para que las señales de systemd lleguen directamente.
 #
-# Lo usan los servicios que crea instalar_rl.sh:
-#     conteo4-rl   ->  <python de YOLO> lanzar.py conteo
-#     semaforo-rl  ->  /usr/bin/python3 lanzar.py semaforo
-# Lee las opciones, arma el comando y se REEMPLAZA por el programa (os.execv): el servicio
-# queda con el mismo proceso, así que Ctrl+C / systemctl stop le llegan directo (el semáforo
-# pone todo en ROJO y suelta los pines antes de salir).
-#
-# A mano (para ver qué se ejecutaría, sin ejecutarlo):
-#     python3 lanzar.py conteo --mostrar-comando
-# Solo Python estándar.
-# =============================================================================
+#   python3 lanzar.py conteo
+#   python3 lanzar.py semaforo --mostrar-comando
 import os
 import subprocess
 import sys
@@ -32,10 +25,9 @@ def _log(txt):
 
 
 def preparar_pantalla(entorno):
-    """Prepara DISPLAY para abrir la ventana del video en el escritorio de la Pi.
-    Un servicio no tiene escritorio: si se abre una ventana sin uno, Qt cierra el programa de
-    golpe y el servicio entraría en un ciclo de reinicios. Por eso se PRUEBA antes en un
-    proceso aparte; si falla, se sigue sin ventana. Devuelve (ok, motivo)."""
+    """Configura DISPLAY para mostrar la ventana de video en el escritorio de la Pi.
+    Se prueba primero en un proceso aparte porque Qt aborta si no hay sesión gráfica.
+    Devuelve (ok, motivo)."""
     if not os.path.exists("/tmp/.X11-unix/X0"):
         return False, "no hay un escritorio abierto en la Pi (inicia sesión en el escritorio)"
     entorno["DISPLAY"] = entorno.get("DISPLAY") or ":0"

@@ -5,7 +5,7 @@
     "gpio_activo_en_alto": "true: pin en alto = LED encendido (transistor NPN con el emisor a GND, lo habitual). false: transistor PNP en el lado positivo.",
     "gpio_oeste": "GPIO5 y GPIO6 tienen pull-up interno al arrancar (hoja de datos BCM2711): el rojo y el ámbar del Oeste pueden encenderse débilmente hasta que arranca el programa. Solución: resistencia de base a GND de 4,7 kΩ o menos, o pasar a pines libres del 9 al 27 (por ejemplo 12, 19 o 26). principal_pi.py lo avisa al arrancar.",
     "enlace": "host y puerto de la fuente de conteos. Pruebas en una sola PC: 127.0.0.1. Pi con la PC por cable Ethernet: la IP de la PC (y en la PC, puente_sumo.py --host 0.0.0.0). Con YOLO en la misma Pi: 127.0.0.1.",
-    "enviar_luces": "true con SUMO (el simulador aplica las luces de la Pi: circuito cerrado). Con YOLO (RL_CV): true para VER el semáforo en las interfaces (laptop, web, ventana de conteo4); cada segundo manda las luces y un resumen (control, fase, decisión del agente). No cambia el control: el conteo solo lo muestra. false = no se muestra.",
+    "enviar_luces": "true con SUMO (el simulador aplica las luces de la Pi: circuito cerrado). Con YOLO, true para mostrar el semáforo en la interfaz: cada segundo se envían las luces y un resumen (control, fase, decisión del agente). No cambia el control.",
     "respaldo": "Ciclo fijo si pasan sin_conteos_s sin conteos nuevos (solo en tiempo real). plan: fases por su id de config.json y verde objetivo; el verde real se redondea a verde mínimo + k·Δ. 30/30 = mejor plan fijo de prueba_perfil.py (perfil nominal). volver_tras_s null = rojo máximo + intervalo entre conteos.",
     "registro": "Carpeta del CSV de cada corrida (relativa a este archivo); null = sin registro."
   },

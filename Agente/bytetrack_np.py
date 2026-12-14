@@ -1,22 +1,10 @@
-# =============================================================================
-# bytetrack_np.py  -  ByteTrack en numpy puro, SIN torch ni Ultralytics. Lo usa conteo4.py.
+# bytetrack_np.py
+# ByteTrack en numpy, sin torch ni Ultralytics.
 #
-# Es una copia fiel del BYTETracker de Ultralytics 8.4 (mismo algoritmo, mismos umbrales,
-# mismo filtro de Kalman y misma asignación): con las mismas detecciones da los mismos IDs.
-# Comprobado contra el de Ultralytics con detecciones reales de los videos de prueba.
-#
-# Por qué existe: conteo4 solo usaba Ultralytics para ByteTrack, y para eso importaba torch.
-# Eso costaba RAM (en la PC, 180 MB) y segundos de arranque (más en la Pi) que no aportan nada
-# (YOLO ya corre directo con ncnn). Además ultralytics intenta instalar 'lap' con pip si no
-# está, lo que puede colgar el arranque si la Pi no tiene internet.
-#
-# Diferencia a propósito: cada tracker numera sus IDs por su cuenta (en Ultralytics el contador
-# es global y compartido entre las 4 cámaras, y crear o reiniciar un tracker lo ponía a 0 para
-# todas). Los IDs solo se usan dentro de cada cámara, así que el conteo no cambia.
-#
-# Asignación: 'lap' (lo mismo que usa Ultralytics) si está instalado; si no, scipy; si
-# tampoco, una asignación voraz por costo (casi idéntica con estos umbrales).
-# =============================================================================
+# Reproduce el BYTETracker de Ultralytics 8.4 (mismo filtro de Kalman, umbrales y
+# asignación), por lo que con las mismas detecciones produce los mismos IDs. Cada instancia
+# numera sus IDs de forma independiente (una por cámara).
+# Asignación: 'lap' si está instalado, si no scipy, y como último recurso una asignación voraz.
 import numpy as np
 
 try:
@@ -31,32 +19,28 @@ except ImportError:
 
 NUEVO, SEGUIDO, PERDIDO, BORRADO = 0, 1, 2, 3
 
-# [OPT dic 2026] Menos trabajo de Python por cuadro (en la Pi, ByteTrack era ~10 % de cada
-# análisis en escenas con mucho tráfico y además retiene el GIL): las cajas de cada pista se
-# calculan una vez por cuadro (no en cada comparación), el Kalman llama directo a LAPACK y las
-# detecciones se preparan todas juntas. Son EXACTAMENTE las mismas operaciones en el mismo orden:
-# mismos IDs bit a bit (comprobado con los 4 videos de prueba contra la versión anterior).
-try:                                        # la misma rutina que usa np.linalg.solve por dentro
+# Rutina interna de LAPACK para resolver el sistema del Kalman sin el envoltorio de numpy.
+try:
     from numpy.linalg import _umath_linalg as _ul
     _ul.solve(np.eye(4), np.eye(4, 8), signature="dd->d")
     _SOLVE = _ul.solve
-except Exception:                           # numpy distinto: la función pública (igual resultado)
+except Exception:                           # versión de numpy distinta: función pública
     _SOLVE = None
 _SIN_CALCULAR = object()
 
 
 def _resolver(a, b):
-    """np.linalg.solve(a, b) para a (4,4) y b (4,8) de float64, sin el envoltorio de Python."""
+    """np.linalg.solve(a, b) para a (4,4) y b (4,8) en float64."""
     if _SOLVE is not None:
         r = _SOLVE(a, b, signature="dd->d")
         if np.isfinite(r).all():
             return r
-    return np.linalg.solve(a, b)           # matriz singular (no pasa: alto > 0): el error de antes
+    return np.linalg.solve(a, b)           # matriz singular
 
 
-# =============================================================================
-# Kalman (x, y, aspecto, alto) + velocidades: idéntico a KalmanFilterXYAH de Ultralytics
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Filtro de Kalman (x, y, aspecto, alto) + velocidades, como KalmanFilterXYAH
+# ---------------------------------------------------------------------------
 class KalmanXYAH:
     def __init__(self):
         ndim, dt = 4, 1.0
@@ -93,9 +77,7 @@ class KalmanXYAH:
         return mean, covariance
 
     def update(self, mean, covariance, measurement):
-        # Mismas operaciones que project() + np.linalg.solve + multi_dot, sin sus envoltorios:
-        # multi_dot((K, S, K.T)) con estas formas elige K·(S·K.T) (los dos órdenes cuestan igual
-        # y numpy toma el segundo), así que se escribe tal cual.
+        # Equivale a project() + np.linalg.solve + multi_dot, sin los envoltorios.
         p = self._std_weight_position * mean[3]
         ruido = np.zeros((4, 4))
         ruido.flat[::5] = np.square([p, p, 0.1, p])
@@ -110,16 +92,16 @@ class KalmanXYAH:
 _KF_COMPARTIDO = KalmanXYAH()
 
 
-# =============================================================================
-# Un vehículo seguido (STrack)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Pista (STrack)
+# ---------------------------------------------------------------------------
 class Pista:
     __slots__ = ("track_id", "is_activated", "state", "score", "start_frame", "frame_id",
                  "_tlwh", "kf", "mean", "covariance", "tracklet_len", "cls", "idx",
                  "_xyxy", "_xyxy_de")
 
     def __init__(self, tlwh32, score, cls, idx):
-        """tlwh32: caja (x izq, y arriba, ancho, alto) en float32, ya convertida (ver _cajas_tlwh)."""
+        """tlwh32: caja (x, y, ancho, alto) en float32."""
         self.track_id = 0
         self.is_activated = False
         self.state = NUEVO
@@ -136,8 +118,7 @@ class Pista:
         self._xyxy_de = _SIN_CALCULAR
 
     def xyxy_cache(self):
-        """Igual que .xyxy, pero calculado UNA vez por estado del Kalman (el 'mean' nunca se
-        modifica en su lugar: cada predicción/corrección crea uno nuevo). Solo lectura."""
+        """Caja xyxy, calculada una vez por estado del Kalman. Solo lectura."""
         if self._xyxy_de is not self.mean:
             self._xyxy = self.xyxy
             self._xyxy_de = self.mean
@@ -212,12 +193,11 @@ def _multi_predict(pistas):
         p.mean, p.covariance = medias[i], covs[i]
 
 
-# =============================================================================
-# Distancias y asignación (matching.py de Ultralytics)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Distancias y asignación
+# ---------------------------------------------------------------------------
 def _cajas_tlwh(xywh):
-    """(N,4) xywh float32 -> (N,4) tlwh float32: la misma cuenta que hacía Pista() fila por
-    fila (en float64, como Ultralytics, y luego a float32), pero para todas a la vez."""
+    """(N,4) xywh -> (N,4) tlwh en float32."""
     t = xywh[:, :4].astype(np.float64)
     t[:, 0] -= t[:, 2] / 2
     t[:, 1] -= t[:, 3] / 2
@@ -255,13 +235,13 @@ def _asignar(costo, umbral):
         return [], list(range(costo.shape[0])), list(range(costo.shape[1]))
     if _ASIGNADOR == "lap":
         _, x, y = lap.lapjv(costo, extend_cost=True, cost_limit=umbral)
-        x, y = x.tolist(), y.tolist()              # [OPT] enteros de Python: recorrerlos es barato
+        x, y = x.tolist(), y.tolist()
         return ([[i, m] for i, m in enumerate(x) if m >= 0],
                 [i for i, m in enumerate(x) if m < 0], [j for j, m in enumerate(y) if m < 0])
     if _ASIGNADOR == "scipy":
         filas, cols = _lsa(costo)
         pares = [[int(i), int(j)] for i, j in zip(filas, cols) if costo[i, j] <= umbral]
-    else:                                                    # voraz: el menor costo primero
+    else:                                                    # voraz: menor costo primero
         pares, usadas_f, usadas_c = [], set(), set()
         for k in np.argsort(costo, axis=None, kind="stable"):
             i, j = divmod(int(k), costo.shape[1])
@@ -271,7 +251,7 @@ def _asignar(costo, umbral):
                 pares.append([i, j])
                 usadas_f.add(i)
                 usadas_c.add(j)
-    # mismo orden que Ultralytics (el de un frozenset): de él depende qué ID recibe cada vehículo
+    # mismo orden que Ultralytics; determina qué ID recibe cada vehículo
     return (pares,
             list(frozenset(range(costo.shape[0])) - frozenset(p[0] for p in pares)),
             list(frozenset(range(costo.shape[1])) - frozenset(p[1] for p in pares)))
@@ -299,15 +279,15 @@ def _quitar_duplicadas(a, b):
             [t for i, t in enumerate(b) if i not in dupb])
 
 
-# =============================================================================
-# El tracker
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Tracker
+# ---------------------------------------------------------------------------
 class ByteTrack:
     """
     t = ByteTrack(track_high_thresh=0.4, track_low_thresh=0.15, new_track_thresh=0.4,
                   track_buffer=8, match_thresh=0.9, fuse_score=True)
-    filas = t.update(boxes)   # boxes con .xywh, .conf, .cls (numpy), como el de Ultralytics
-    filas: (M, 8) float32 = x1, y1, x2, y2, id, score, cls, idx (idx = fila de la detección)
+    filas = t.update(boxes)   # boxes con .xywh, .conf, .cls (numpy)
+    filas: (M, 8) float32 = x1, y1, x2, y2, id, score, cls, idx
     """
 
     def __init__(self, track_high_thresh=0.25, track_low_thresh=0.1, new_track_thresh=0.25,
@@ -341,7 +321,7 @@ class ByteTrack:
         scores = np.asarray(results.conf)
         xywh = np.asarray(results.xywh)
         cls = np.asarray(results.cls)
-        validas = (xywh[:, 2] > 0) & (xywh[:, 3] > 0)            # alto 0 -> Kalman infinito
+        validas = (xywh[:, 2] > 0) & (xywh[:, 3] > 0)            # alto 0 haría divergir el Kalman
         m_alta = validas & (scores >= self.track_high_thresh)
         m_baja = validas & (scores > self.track_low_thresh) & (scores < self.track_high_thresh)
         tlwh = _cajas_tlwh(xywh) if len(xywh) else xywh
@@ -364,7 +344,7 @@ class ByteTrack:
                 t.re_activate(d, self.frame_id)
                 recuperadas.append(t)
 
-        # 2) las que quedaron, con detecciones débiles (solo mantienen vivo un ID)
+        # 2) pistas restantes con detecciones débiles
         restantes = [pool[i] for i in u_pista if pool[i].state == SEGUIDO]
         if restantes and dets2:
             pares, u_pista, _ = _asignar(_iou_distance(restantes, dets2), 0.5)
@@ -384,7 +364,7 @@ class ByteTrack:
                 t.state = PERDIDO
                 perdidas.append(t)
 
-        # 3) pistas sin confirmar (vistas una sola vez) con las detecciones fuertes sobrantes
+        # 3) pistas sin confirmar con las detecciones fuertes sobrantes
         dets = [dets[i] for i in u_det]
         if sin_confirmar:
             pares, u_sc, u_det = _asignar(self._dist(sin_confirmar, dets), 0.7)
@@ -405,7 +385,7 @@ class ByteTrack:
             d.activate(self.kf, self.frame_id, self._nuevo_id)
             activadas.append(d)
 
-        # 5) olvidar las perdidas hace mucho
+        # 5) eliminar pistas perdidas hace tiempo
         for t in self.lost:
             if self.frame_id - t.end_frame > self.max_frames_lost:
                 t.state = BORRADO

@@ -1,29 +1,14 @@
 #!/usr/bin/env bash
-# =============================================================================
-# modo.sh  -  Maneja los servicios de instalar_rl.sh desde la terminal de la Pi.
-# (Lo mismo se hace desde la laptop: botón "Iniciar sistema" arriba, o Modo avanzado -> Raspberry.)
-# instalar_rl.sh crea el atajo "semaforo": funciona desde cualquier carpeta y sin "bash".
-#
-# Al encender la Pi solo arranca el agente (agente-rl). El conteo (conteo4-rl) y el semáforo
-# (semaforo-rl) esperan a que alguien los inicie: botón "Iniciar sistema" o "semaforo iniciar".
-#
-#   semaforo ayuda       lista de comandos (también: help, -h)
-#   semaforo estado      muestra si corren y con qué opciones (también sin nada)
-#   semaforo iniciar     inicia conteo + semáforo
-#   semaforo detener     los detiene (el semáforo queda en ROJO); el agente sigue
-#   semaforo reiniciar   reinicia el agente y los programas que estén corriendo
-#   semaforo logs        mensajes en vivo de los tres (Ctrl+C para salir)
-#   semaforo pruebas     detiene TODO, agente incluido, y el agente no arranca al encender la Pi
-#   semaforo auto        vuelve a lo normal: el agente corre y arranca al encender la Pi
-# (Sin el atajo, dentro de la carpeta raspberry:  bash modo.sh <comando>)
-# =============================================================================
+# modo.sh
+# Manejo de los servicios desde la terminal de la Pi. instalar_rl.sh lo instala como el
+# comando "semaforo". Las órdenes disponibles se muestran con "semaforo ayuda".
 PROGRAMAS="conteo4-rl semaforo-rl"
 SERVICIOS="conteo4-rl semaforo-rl agente-rl"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
 ayuda() {
     cat <<'EOF'
-Comandos del semáforo inteligente (versión con agente)
+Comandos del semáforo inteligente
 
   semaforo ayuda       esta lista
   semaforo estado      si corren el conteo (YOLO), el semáforo (RL) y el agente, y con qué opciones

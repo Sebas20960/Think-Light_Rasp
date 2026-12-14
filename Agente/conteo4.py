@@ -1,96 +1,35 @@
-# =============================================================================
-# conteo4.py   (basado en VF3_2_tracking.py - Raspberry Pi 4, 4 GB, modelo de 5 clases)
+# conteo4.py
+# Conteo de vehículos en hasta 4 cámaras simultáneas con un modelo YOLO (NCNN), pensado para
+# Raspberry Pi 4.
 #
-# Cuenta vehículos en 4 CÁMARAS EN VIVO a la vez (1 a 4, en realidad) con UN SOLO modelo
-# YOLO NCNN. Se detecta en TODO el cuadro de cada cámara: no hay carriles.
-# Cada cámara tiene su propio ByteTrack y su propia numeración por categoría
-# ('id:3 carro 0.91' en la cámara Norte no tiene nada que ver con 'id:3 carro' en la Sur).
-#
-# QUÉ CAMBIÓ RESPECTO A VF3_2 Y POR QUÉ (todo pensado para la Pi 4):
-#   [4 CAM]   Un solo modelo cargado (cargar 4 modelos = 4x RAM y los 4 pelean por los
-#             mismos 4 núcleos). Un hilo de inferencia atiende a las cámaras por turnos
-#             (round-robin): si la Pi hace ~8 inferencias/s, cada cámara recibe ~2/s.
-#   [TRACK]   model.track() guarda UN tracker: con 4 cámaras mezclaría los autos de todas.
-#             Aquí cada cámara tiene su propio BYTETracker y se usa model.predict().
-#   [MJPEG]   Para cámaras http (IP Webcam, simulador) el stream se lee "a mano": se guarda
-#             solo el JPEG más reciente SIN decodificarlo, y se decodifica únicamente el
-#             frame que YOLO va a analizar (~2/s por cámara en vez de 30/s). Si la imagen es
-#             grande se decodifica ya reducida (IMREAD_REDUCED_*), que es casi gratis.
-#             Es el ahorro de CPU más grande del programa.
-#   [RTSP]    Para rtsp:// (cámaras de seguridad) se usa OpenCV: grab() en cada frame (para
-#             no acumular retraso) y retrieve() (conversión a BGR) solo del frame pedido.
-#   [PREFETCH] Mientras YOLO analiza la cámara i, la cámara i+1 ya prepara su frame.
-#   [CARRILES] Eliminados (y la ROI, la máscara y el detector de bucle del simulador).
-#   [VIDEO]   MOSTRAR_VIDEO = True/False (o --pantalla / --sin-pantalla). Sin video no se
-#             dibuja NADA (cero costo). Con video: mosaico 2x2 que solo redibuja la cámara
-#             que cambió, en tamaño 320 (el mismo frame que analizó YOLO, sin reescalar).
-#   [CONTEO]  Un vehículo cuenta en cuanto YOLO lo ve con confianza >= CONF (no espera a
-#             que ByteTrack lo confirme). Las detecciones débiles solo cuentan si ByteTrack
-#             las une a un vehículo que ya se seguía.
-#   [DATOS]   Publicador.suscribir_datos(fn): diccionario con todo (por cámara, por
-#             categoría, vistos, FPS, conectada). Es el punto de enganche para mandar los
-#             datos a una PC externa / la nube más adelante.
-#   [VIDEO v2] Publicador.suscribir_det(fn): las cajas de cada análisis (con el ID de
-#             ByteTrack) ligadas al número de secuencia del cuadro; FuenteMJPEG.ultimo_jpeg()
-#             da el JPEG original tal cual llegó. Con eso cliente_nube.py
-#             reenvía video sin decodificar ni recomprimir (ver PROTOCOLO_v2.md). Cuesta
-#             cero si ningún destino pide video (bandera pub.det_activo).
-#   [Pi 4]    - TRABAJADORES = 3: 3 redes NCNN de 1 hilo en paralelo (ver la constante);
-#               deja 1 núcleo para cámaras/ventana. (HILOS_NCNN solo si TRABAJADORES = 1.) Se fija al
-#               CARGAR el modelo (cambiarlo después lo hace ~4x más lento).
-#             - FPS_MAX_POR_CAMARA: tope opcional de análisis/s (menos CPU y temperatura).
-#             - [ESTADO] muestra la temperatura de la CPU y avisa si pasa de 80 °C.
-#             - RTSP con timeouts: una cámara colgada se reconecta sola (antes se quedaba
-#               trabada para siempre). Acepta pipelines de GStreamer (decodificación H.264
-#               por hardware) si tu OpenCV tiene GStreamer (el de apt: python3-opencv).
-#             - Sin escritorio (SSH / servicio al arrancar) pasa solo a modo sin video, en
-#               vez de que Qt mate el programa. Igual si tienes opencv-python-headless.
-#             - Cerrar la ventana con la X termina el programa limpiamente.
-#   [OPT dic 2026] Más optimización para la Pi 4 de 4 GB (busca "[OPT]" en el código):
-#             - ByteTrack propio en numpy (bytetrack_np.py): mismos IDs que el de Ultralytics
-#               (comprobado), pero ya no se carga torch/ultralytics: medido en la PC, 180 MB
-#               menos de RAM y arranque de 5,5 s a 0,6 s (en la Pi torch tarda aún más).
-#             - TRABAJADOR_EXTRA: un 4º YOLO de prioridad mínima en el núcleo que quedaba casi
-#               ocioso (estimado +20-30 % inf/s en la Pi). Se pausa si la CPU pasa de 77 °C.
-#             - FIJAR_NUCLEOS: cada trabajador en su núcleo (1, 2, 3 y el extra en el 0).
-#             - OpenBLAS a 1 hilo (no crea 4 hilos que compitan con YOLO).
-#             - bench_pi.py mide tu Pi y te dice si conviene TRABAJADOR_EXTRA y bf16.
-#   [OPT 12 dic 2026] Video más fluido en la laptop y diagnóstico:
-#             - Cada cámara MJPEG guarda sus últimos COLA_JPEG (3) JPEG: cliente_nube los reenvía
-#               en orden, así que si el WiFi junta 2-3 cuadros ya no se pierden (con ~50 ms de
-#               jitter: 34 -> 39 cuadros/s con 4 cámaras, de 40 posibles).
-#             - _RelojCaptura: la hora de cada cuadro se estima con el ritmo de la cámara (los
-#               tirones del WiFi ya no se ven como saltos en la laptop). Se corrige 0,25 s como máximo.
-#             - diagnostico_pi(): al arrancar dice si Python es de 32 bits, si hubo bajo voltaje
-#               o throttling, si el escritorio está abierto sin necesidad y cuánta RAM queda libre.
+# - Se detecta en todo el cuadro de cada cámara. Cada cámara tiene su propio ByteTrack y su
+#   propia numeración por categoría.
+# - Varios trabajadores (TRABAJADORES), cada uno con su red NCNN de 1 hilo, toman por turnos
+#   la siguiente cámara con un cuadro nuevo.
+# - Cámaras MJPEG por HTTP: se guarda el JPEG más reciente sin decodificar y solo se decodifica
+#   el cuadro que se va a analizar. Cámaras RTSP y archivos se leen con OpenCV.
+# - Un vehículo cuenta cuando YOLO lo detecta con confianza >= CONF; las detecciones débiles
+#   solo mantienen un ID existente.
+# - Publicador: entrega los conteos al enlace con el semáforo (rl_conteos.py) y al envío de
+#   datos y video (cliente_nube.py).
+# - Ventana opcional con un mosaico de las cámaras (--pantalla / --sin-pantalla).
 #
 # Uso:
-#     python conteo4.py                                   (usa la lista CAMARAS de abajo)
-#     python conteo4.py 192.168.1.33:8080 192.168.1.34:8080 192.168.1.35:8080 192.168.1.36:8080
-#     python conteo4.py Norte=192.168.1.33:8080 Sur=rtsp://192.168.1.40:554/stream2
-#     python conteo4.py ../prueba_1.mp4 ../prueba_2.mp4   (archivos: se leen a velocidad real
-#                                                          y en bucle, para probar en la PC)
-#     python conteo4.py --sin-pantalla                    (sin ventana, solo datos)
-#     python conteo4.py --pantalla                        (fuerza la ventana)
-#     python conteo4.py "rtspsrc location=rtsp://IP:554/stream2 latency=200 ! rtph264depay
-#                        ! h264parse ! v4l2h264dec ! videoconvert ! appsink drop=1"
-#                                                         (GStreamer, decodificación por HW)
+#   python conteo4.py
+#   python conteo4.py 192.168.1.33:8080 192.168.1.34:8080
+#   python conteo4.py Norte=192.168.1.33:8080 Sur=rtsp://192.168.1.40:554/stream2
+#   python conteo4.py videos/prueba_1.mp4 --pantalla
 #
-# Teclas (con ventana):  q / ESC = salir    r = reiniciar IDs de todas las cámaras
-#
-# Requisitos: pip install ncnn opencv-python numpy pyyaml lap   (ultralytics solo si MOTOR = "ultralytics")
-# Este archivo NO depende de v1_camara.py (tiene sus propias clases de cámara).
-# =============================================================================
+# Teclas (con ventana): q / ESC salir, r reiniciar IDs.
 import os
 import sys
 
-# Linux con Wayland: OpenCV necesita el plugin xcb para abrir ventanas (ANTES de cv2).
+# Wayland: OpenCV necesita el plugin xcb para abrir ventanas (antes de importar cv2).
 if sys.platform.startswith("linux"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
-# rtsp:// por TCP (más estable que UDP en WiFi). También ANTES de importar cv2.
+# RTSP por TCP (antes de importar cv2).
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
-# [OPT] numpy solo hace cuentas diminutas (Kalman 8x8, NMS): sin esto OpenBLAS crea un hilo por
-# núcleo que compite con YOLO. ANTES de importar numpy.
+# numpy solo hace operaciones pequeñas: OpenBLAS a 1 hilo para no competir con YOLO.
 for _v in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
 
@@ -109,115 +48,85 @@ import yaml
 
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 
-# =============================================================================
-# CONFIGURACIÓN
-# =============================================================================
-# Cámaras: (nombre, IP/URL/archivo). Se usan si no pasas nada por la consola.
-#   "192.168.1.33:8080"            -> IP Webcam / simulador (http://.../video, MJPEG)
-#   "http://192.168.1.33:8080/video"
-#   "rtsp://usuario:clave@192.168.1.40:554/stream2"   -> cámara de seguridad (usa el
-#                                                        SUB-STREAM de baja resolución)
-#   "../prueba_1.mp4"              -> archivo de video (prueba en PC)
-#   "auto:8080"                    -> [AUTO] la LAPTOP, puerto 8080 (cámaras simuladas): su IP se
-#                                     encuentra sola en la red (conteo4_laptop.py + descubrir.py)
+# ---------------------------------------------------------------------------
+# Configuración
+# ---------------------------------------------------------------------------
+# Cámaras por defecto (nombre, fuente):
+#   "192.168.1.33:8080"                 MJPEG por HTTP (http://.../video)
+#   "rtsp://usuario:clave@IP:554/..."   cámara RTSP (usar el sub-stream)
+#   "videos/prueba_1.mp4"               archivo de video
+#   "auto:8080"                         laptop descubierta en la red, puerto 8080
 CAMARAS = [
     ("Cam1", "auto:8080"),
     ("Cam2", "auto:8081"),
     ("Cam3", "auto:8082"),
     ("Cam4", "auto:8083"),
 ]
-# [AUTO] función que da la IP actual de la laptop (o None); la pone conteo4_laptop.py
+# función que devuelve la IP actual de la laptop (la asigna conteo4_laptop.py)
 HOST_AUTO = None
 MAX_CAMARAS = 4
 
-# Ventana con el video y los recuadros. False = sin ventana (lo más liviano).
-# Desde la consola: --pantalla o --sin-pantalla (ganan sobre este valor).
+# Ventana con el video. Se puede cambiar con --pantalla / --sin-pantalla.
 MOSTRAR_VIDEO = False
 
-# Modelo (carpeta NCNN; busca primero junto a este script y luego en la carpeta de arriba)
+# Carpeta del modelo NCNN (junto a este archivo o en la carpeta superior)
 RUTA_MODELO = "modelo_5clases_ncnn_model"
-CONF = 0.4                 # confianza mínima para que un vehículo NUEVO cuente
-CONF_SEGUIMIENTO = 0.15    # detecciones entre esto y CONF solo mantienen vivo un ID existente
+CONF = 0.4                 # confianza mínima para un vehículo nuevo
+CONF_SEGUIMIENTO = 0.15    # entre esto y CONF solo se mantiene un ID existente
 MAX_DET = 50
 IOU_NMS = 0.5
-AGNOSTIC_NMS = True        # evita contar doble el mismo vehículo con dos clases parecidas
+AGNOSTIC_NMS = True        # evita contar dos veces un vehículo con dos clases
 CALENTAR_MODELO = True
 
-ASIGNAR_ID = True          # False = solo detección (sin ByteTrack, sin "vistos")
-FRAMES_PARA_ETIQUETA = 3   # detecciones para fijar la categoría y el número de un vehículo
+ASIGNAR_ID = True          # False = solo detección, sin seguimiento
+FRAMES_PARA_ETIQUETA = 3   # detecciones necesarias para fijar categoría y número
 
-# ByteTrack (uno por cámara). Cada cámara se analiza a ~2 FPS (8 FPS / 4 cámaras), así
-# que entre dos análisis los autos se mueven bastante: se tolera poco solape.
+# ByteTrack (uno por cámara). Cada cámara se analiza pocas veces por segundo, así que entre
+# análisis los vehículos se desplazan bastante: se tolera poco solape.
 AJUSTES_TRACKER = {
     "track_high_thresh": CONF,
     "track_low_thresh": CONF_SEGUIMIENTO,
     "new_track_thresh": CONF,
-    "track_buffer": 8,      # análisis que se recuerda un vehículo oculto (~4 s a 2 FPS/cám)
-    "match_thresh": 0.9,    # costo máx. = 1 - IoU  -> basta un IoU de 0.1 para seguir el ID
+    "track_buffer": 8,      # análisis que se recuerda un vehículo oculto
+    "match_thresh": 0.9,    # costo máximo = 1 - IoU
     "fuse_score": True,
 }
 
-# Rendimiento (Raspberry Pi 4)
-TRABAJADORES = 3           # [Pi 4] YOLO en paralelo: 3 hilos, cada uno con SU red NCNN de 1 hilo y
-                           # un grupo fijo de cámaras. Medido (estrés): una red de 3 hilos se hunde
-                           # en cuanto algo más usa la CPU (en cada capa los hilos se esperan entre
-                           # sí: 40 -> 3 inf/s) y 3 redes de 1 hilo no (y rinden ~2x más). El 4º
-                           # núcleo es para cámaras, red y semáforo; lo que les sobra lo usa
-                           # TRABAJADOR_EXTRA con prioridad mínima. 1 = como antes (una red de
-                           # HILOS_NCNN hilos). Solo con MOTOR = "ncnn".
-HILOS_NCNN = 3             # núcleos para YOLO SOLO si TRABAJADORES = 1 (con más, cada red usa 1).
-                           # la ventana (y luego el servidor web). Con 4 YOLO va algo más rápido
-                           # pero todo lo demás se traba. Prueba 3 vs 4 mirando "inf/s" en
-                           # [ESTADO]. Se fija AL CARGAR el modelo (NCNN no deja cambiarlo luego).
-MOTOR = "ncnn"             # "ncnn" = YOLO directo con ncnn (motor_ncnn.py): ~1.7-2x más rápido
-                           # y mismas detecciones. "ultralytics" = model.predict() (lo de antes).
-                           # Si "ncnn" falla al cargar, se usa Ultralytics solo.
-ENTRADA_RECTANGULAR = True # (motor "ncnn") cuadro 16:9 -> 320x192 en vez de 320x320: ~40 % menos
-                           # cálculo. False = cuadrada, idéntico a Ultralytics.
-TRABAJADOR_EXTRA = False   # [OPT] Medido con bench_pi.py en la Pi 4 del proyecto (14-dic-2026): 4 redes
-                           # rinden entre 1 y 10 % MENOS que 3 (la memoria ya está al tope), así que el
-                           # núcleo 0 queda libre para cámaras, red y semáforo. True = lo de antes:
-                           # un 4º trabajador de BAJA prioridad en el núcleo que los 3
-                           # dejan libre (núcleo 0). Leer cámaras y enviar video gastan ~5-10 % de
-                           # ese núcleo: el resto lo aprovecha YOLO (estimado +20-30 % inf/s: bench_pi.py). Como tiene la
-                           # prioridad mínima (nice 19), cámaras, red y semáforo siempre le ganan.
-                           # Se PAUSA solo si la CPU pasa de TEMP_PAUSA_EXTRA (para no llegar a los
-                           # 80 °C, donde la Pi se frena entera). Solo Linux, 4+ núcleos y >= 4 cámaras.
-FIJAR_NUCLEOS = True       # [OPT] (Linux) cada trabajador en SU núcleo: 3 normales en 1..3 y el extra
-                           # en el 0. Así el extra nunca le quita tiempo a uno normal (y una cámara no
-                           # se queda esperando a un trabajador de baja prioridad).
-TEMP_PAUSA_EXTRA = 77.0    # °C: el trabajador extra se pausa...
-TEMP_REANUDA_EXTRA = 72.0  # ...y vuelve por debajo de esto
-HILOS_OPENCV = 1           # OpenCV solo decodifica/redimensiona/dibuja frames pequeños
-HILOS_TORCH = 1            # (solo MOTOR = "ultralytics") torch hace el pre/post-proceso
-FPS_MAX_POR_CAMARA = 0     # 0 = sin límite. Ej. 2 = cada cámara se analiza máx. 2 veces/s:
-                           # baja el uso de CPU y la temperatura (útil si la Pi no tiene
-                           # ventilador). Para contar autos en un semáforo 2/s es suficiente.
-TEMP_AVISO = 80.0          # °C: la Pi 4 empieza a bajar su velocidad (throttling) a ~80-85 °C
-LADO_TRABAJO = None        # None = el imgsz del modelo (320). Es el tamaño del frame que
-                           # analiza YOLO y también el de cada recuadro del mosaico.
-TIEMPO_SIN_FRAMES = 5.0    # s sin frames -> se considera desconectada y se reconecta
+# Rendimiento
+TRABAJADORES = 3           # trabajadores en paralelo, cada uno con una red NCNN de 1 hilo
+HILOS_NCNN = 3             # hilos de la red si TRABAJADORES = 1
+MOTOR = "ncnn"             # "ncnn" (motor_ncnn.py) | "ultralytics"
+ENTRADA_RECTANGULAR = True # 16:9 -> 320x192 en lugar de 320x320
+TRABAJADOR_EXTRA = False   # 4º trabajador de baja prioridad en el núcleo 0
+FIJAR_NUCLEOS = True       # cada trabajador en su propio núcleo (Linux)
+TEMP_PAUSA_EXTRA = 77.0    # °C: pausa del trabajador extra
+TEMP_REANUDA_EXTRA = 72.0  # °C: reanudación
+HILOS_OPENCV = 1           # OpenCV solo procesa cuadros pequeños
+HILOS_TORCH = 1            # solo con MOTOR = "ultralytics"
+FPS_MAX_POR_CAMARA = 0     # 0 = sin límite de análisis por segundo
+TEMP_AVISO = 80.0          # °C: aviso de temperatura
+LADO_TRABAJO = None        # None = imgsz del modelo
+TIEMPO_SIN_FRAMES = 5.0    # s sin cuadros antes de reconectar
 ESPERA_RECONEXION = 2.0
 TIMEOUT_CONEXION = 6.0
-COLA_JPEG = 3              # [OPT] últimos JPEG que guarda cada cámara MJPEG para reenviar a la laptop
-                           # (si el WiFi junta 2-3 cuadros, se reenvían todos en vez de solo el último)
-JITTER_MAX = 0.25          # [OPT] s máximos que se corrige la hora de llegada de un cuadro (ver _RelojCaptura)
+COLA_JPEG = 3              # últimos JPEG guardados por cámara para el reenvío
+JITTER_MAX = 0.25          # s máximos de corrección de la hora de captura
 
 # Envío de datos
-INTERVALO_RL = 0.5         # s mínimos entre envíos al RL / a suscriptores de datos
-INTERVALO_LOG = 10.0       # s entre líneas de estado en la consola
-IMPRIMIR_RL = False        # True = imprime el vector del RL en cada envío (ruidoso)
+INTERVALO_RL = 0.5         # s mínimos entre envíos de datos
+INTERVALO_LOG = 10.0       # s entre líneas de estado
+IMPRIMIR_RL = False        # imprime el vector del RL en cada envío
 
-# [RL] Qué vector recibe el agente
-#   "camara"           -> un valor por cámara (total de vehículos visibles en esa cámara)
-#   "camara_categoria" -> por cámara, las 5 categorías seguidas (cámaras x 5)
-#   "equivalente"      -> por cámara, suma ponderada en "carros equivalentes"
+# Vector de estado para el RL:
+#   "camara"            total de vehículos por cámara
+#   "camara_categoria"  5 categorías por cámara
+#   "equivalente"       suma ponderada en carros equivalentes
 ESTADO_RL = "camara"
 PESOS_EQUIVALENTES = {"carro": 1.0, "moto": 0.5, "bus": 2.5, "pesado": 2.5, "especial": 1.0}
 
-# Categorías (orden del conteo y del estado del RL)
+# Categorías (orden del conteo y del estado)
 ORDEN_CAT = ["carro", "moto", "bus", "pesado", "especial"]
-# Solo para el modelo ANTIGUO de 31 clases (con el de 5 clases no se usa).
+# Solo para el modelo anterior de 31 clases.
 ALIAS_MODELO_ANTIGUO = {
     "carro":    ['car', 'taxi', 'suv', 'pickup', 'camioneta', 'minivan', 'van'],
     "moto":     ['motorbike', 'scooter', 'bicimoto', 'trimoto', 'mototaxi',
@@ -229,14 +138,14 @@ ALIAS_MODELO_ANTIGUO = {
 CLASE_A_CAT = {c: c for c in ORDEN_CAT}
 CLASE_A_CAT.update({cl: cat for cat, cls in ALIAS_MODELO_ANTIGUO.items() for cl in cls})
 
-# Visual
-FORMATO_ETIQUETA = "id:{n} {nombre} {conf:.2f}"   # {n} número por categoría, {nombre}, {conf}
+# Visualización
+FORMATO_ETIQUETA = "id:{n} {nombre} {conf:.2f}"   # {n} número por categoría
 FORMATO_PROVISIONAL = "{nombre} {conf:.2f}"
 MOSTRAR_ETIQUETAS = True
 ESCALA_ETIQUETA = 0.33
 ESCALA_PANEL = 0.4
 FPS_MAX_PANTALLA = 15      # tope de refresco de la ventana
-ESCALA_VENTANA = 1.0       # 1.5 / 2.0 = ventana más grande (cuesta un resize por refresco)
+ESCALA_VENTANA = 1.0       # escala de la ventana
 FUENTE = cv2.FONT_HERSHEY_SIMPLEX
 AA = cv2.LINE_AA
 COLOR_CATEGORIA = {                       # BGR
@@ -252,11 +161,11 @@ ABREV = {"carro": "c", "moto": "m", "bus": "b", "pesado": "p", "especial": "e"}
 cv2.setNumThreads(HILOS_OPENCV)
 
 
-# =============================================================================
-# MODELO
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Modelo
+# ---------------------------------------------------------------------------
 def _resolver_modelo(ruta):
-    """Busca la carpeta NCNN real (la que tiene el .param), aquí o en la carpeta de arriba."""
+    """Carpeta NCNN (la que contiene el .param), aquí o en la carpeta superior."""
     for cand in (ruta, os.path.join(CARPETA, ruta), os.path.join(os.path.dirname(CARPETA), ruta)):
         if os.path.exists(cand):
             ruta = cand
@@ -282,16 +191,15 @@ def _imgsz_del_modelo(ruta, por_defecto=320):
 
 def _fijar_hilos_ncnn(hilos):
     """
-    NCNN fija sus hilos al CARGAR el modelo; cambiarlos después no funciona (y en la
-    práctica lo vuelve 4 veces más lento). Ultralytics crea la red con ncnn.Net(), así que
-    se envuelve esa función para que cada red nazca ya con el número de hilos elegido.
+    NCNN fija sus hilos al cargar el modelo. Se envuelve ncnn.Net() para que cada red se cree
+    con el número de hilos elegido.
     """
     if not hilos:
         return
     try:
         import ncnn  # pyright: ignore[reportMissingImports]
     except ImportError:
-        return                                   # Ultralytics lo instalará y usará su valor
+        return
     if getattr(ncnn.Net, "_conteo4", False):
         return
     _Net = ncnn.Net
@@ -307,11 +215,10 @@ def _fijar_hilos_ncnn(hilos):
 
 
 class Detector:
-    """Envuelve el YOLO compartido por todas las cámaras."""
+    """YOLO compartido por las cámaras."""
 
     def __init__(self):
-        # [OPT] torch ya NO se importa con el motor ncnn (ni para ByteTrack): ~200-400 MB menos
-        # de RAM y 10-20 s menos de arranque en la Pi.
+        # con el motor ncnn no se importa torch
         self.ruta = _resolver_modelo(RUTA_MODELO)
         self.imgsz = _imgsz_del_modelo(self.ruta)
         print(f"[MODELO] {self.ruta} | imgsz={self.imgsz}")
@@ -344,8 +251,7 @@ class Detector:
                 sys.exit("[ERROR] El motor ncnn falló y Ultralytics no está instalado "
                          "(pip install ultralytics, o revisa el error de arriba).")
             self.model = YOLO(self.ruta, task="detect")
-            # En Ultralytics nuevo cada lectura de model.names antes de predecir recarga el
-            # modelo: se lee UNA vez.
+            # model.names se lee una sola vez (en versiones nuevas de Ultralytics cada lectura recarga).
             nombres = self.model.names
         nombres = {int(i): n for i, n in nombres.items()}
         self.cat_de_id = {i: CLASE_A_CAT[n] for i, n in nombres.items() if n in CLASE_A_CAT}
@@ -355,27 +261,27 @@ class Detector:
         ignoradas = [n for i, n in nombres.items() if i not in self.cat_de_id]
         if ignoradas:
             print(f"[MODELO] clases ignoradas: {ignoradas}")
-        # Tabla id_clase -> índice de categoría (para vectorizar)
+        # tabla id_clase -> índice de categoría
         self.tabla_cat = np.full(max(nombres) + 1, -1, dtype=np.int64)
         for i, c in self.cat_de_id.items():
             self.tabla_cat[i] = ORDEN_CAT.index(c)
         self.conf_min = CONF_SEGUIMIENTO if ASIGNAR_ID else CONF
         if CALENTAR_MODELO:
             t0 = time.time()
-            for alto in (self.imgsz, self.imgsz * 9 // 16):     # cuadrada y 16:9 (cámaras)
+            for alto in (self.imgsz, self.imgsz * 9 // 16):     # cuadrada y 16:9
                 ficticia = np.zeros((alto, self.imgsz, 3), dtype=np.uint8)
                 for _ in range(3):
                     self.predecir(ficticia)
             print(f"[MODELO] Calentamiento listo ({time.time() - t0:.1f} s)")
 
     def clonar(self):
-        """Otro detector igual con su PROPIA red NCNN (para un trabajador en paralelo)."""
+        """Detector equivalente con su propia red NCNN (para otro trabajador)."""
         import copy
         from motor_ncnn import MotorNCNN
         otro = copy.copy(self)
         otro.motor = MotorNCNN(self.ruta, self.imgsz, self.motor.hilos, nc=self.motor.nc,
                                rectangular=ENTRADA_RECTANGULAR, bf16=self.motor.bf16)
-        for alto in (self.imgsz, self.imgsz * 9 // 16):     # calentar (cuadrada y 16:9)
+        for alto in (self.imgsz, self.imgsz * 9 // 16):     # calentamiento (cuadrada y 16:9)
             otro.predecir(np.zeros((alto, self.imgsz, 3), dtype=np.uint8))
         return otro
 
@@ -389,8 +295,7 @@ class Detector:
 
 
 def _config_tracker():
-    """Ajustes de ByteTrack. [OPT] Con bytetrack_np.py (numpy, sin torch) basta con el dict;
-    si no estuviera, se usa el de Ultralytics como antes."""
+    """Tracker de la cámara: bytetrack_np si está disponible, si no el de Ultralytics."""
     try:
         import bytetrack_np
         print(f"[MODELO] ByteTrack propio en numpy (asignación: {bytetrack_np._ASIGNADOR})")
@@ -415,16 +320,16 @@ def _nuevo_tracker(cfg):
         return ByteTrack(**cfg)
     from ultralytics.trackers.byte_tracker import BYTETracker
     try:
-        return BYTETracker(args=cfg, frame_rate=30)   # versiones antiguas (buffer = track_buffer)
+        return BYTETracker(args=cfg, frame_rate=30)   # versiones antiguas
     except TypeError:
         return BYTETracker(args=cfg)                  # versiones nuevas
 
 
-# =============================================================================
-# FUENTES DE VIDEO
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Fuentes de video
+# ---------------------------------------------------------------------------
 def armar_url(entrada):
-    """'192.168.1.50' -> http://192.168.1.50:8080/video ; URLs y archivos se dejan igual."""
+    """'192.168.1.50' -> http://192.168.1.50:8080/video; URLs y archivos sin cambios."""
     entrada = entrada.strip()
     if (entrada.startswith(("http://", "https://", "rtsp://", "rtmp://")) or " ! " in entrada
             or os.path.isfile(entrada)):
@@ -453,8 +358,8 @@ class _Fuente:
         self.ultimo_frame = 0.0
         self._lock = threading.Lock()
         self._ver = 0
-        self._t = 0.0                # time.time() en que llegó la versión _ver
-        self.t_tomado = 0.0          # instante de llegada del último cuadro que devolvió tomar()
+        self._t = 0.0                # time.time() de llegada de la versión _ver
+        self.t_tomado = 0.0          # llegada del último cuadro devuelto por tomar()
         self._detener = threading.Event()
         self._hilo = threading.Thread(target=self._correr_seguro, daemon=True)
         self._t_fps, self._n_fps = time.time(), 0
@@ -467,8 +372,7 @@ class _Fuente:
         pass
 
     def ultimo_jpeg(self):
-        """(bytes, seq, t) del último JPEG ORIGINAL recibido, o None si la fuente no tiene
-        JPEG (rtsp, archivos). seq = número de versión (_ver), t = instante de llegada."""
+        """(bytes, seq, t) del último JPEG original recibido, o None si la fuente no tiene JPEG."""
         return None
 
     def detener(self):
@@ -494,13 +398,9 @@ class _Fuente:
 
 class _RelojCaptura:
     """
-    [OPT] Hora "de captura" estimada de cada cuadro MJPEG. La Pi solo sabe cuándo LLEGÓ cada
-    cuadro, y por WiFi llegan a tirones (a veces 2-3 juntos). La laptop muestra el video según
-    esa hora, así que los tirones se veían como saltos. Como la cámara manda a ritmo casi
-    constante y la red solo puede ATRASAR, se usa: t = min(llegada, max(t_anterior + periodo,
-    llegada - JITTER_MAX)), con el periodo medido en los últimos cuadros. Nunca es posterior a
-    la llegada y se atrasa como mucho JITTER_MAX. Simulado con jitter de ~50 ms a 10 cuadros/s:
-    intervalos 100±77 ms (llegada) -> 100±34 ms (estimado).
+    Hora de captura estimada de cada cuadro MJPEG. Por WiFi los cuadros llegan irregulares;
+    como la cámara envía a ritmo casi constante y la red solo puede atrasar, se usa
+    t = min(llegada, max(t_anterior + periodo, llegada - JITTER_MAX)).
     """
 
     def __init__(self, ventana=32):
@@ -509,7 +409,7 @@ class _RelojCaptura:
 
     def marcar(self, t):
         L = self._lleg
-        if self._t is None or t < self._t or t - self._t > 1.0:   # inicio, hueco largo o el reloj saltó
+        if self._t is None or t < self._t or t - self._t > 1.0:   # inicio, hueco largo o salto de reloj
             L.clear()
             L.append(t)
             self._t = t
@@ -529,7 +429,7 @@ class FuenteOpenCV(_Fuente):
     def __init__(self, url, lado):
         super().__init__(url, lado)
         self.es_archivo = os.path.isfile(url)
-        self.es_gstreamer = " ! " in url        # pipeline de GStreamer (decodificación por HW)
+        self.es_gstreamer = " ! " in url        # pipeline de GStreamer
         self._pedido = threading.Event()
         self._frame = None
         self._avisado_res = False
@@ -539,8 +439,7 @@ class FuenteOpenCV(_Fuente):
             return cv2.VideoCapture(self.url, cv2.CAP_GSTREAMER)
         if self.es_archivo:
             return cv2.VideoCapture(self.url)
-        # Timeouts: sin ellos una cámara RTSP que se cuelga bloquea grab() para siempre y
-        # nunca se reconecta.
+        # timeouts para que una cámara RTSP colgada no bloquee grab()
         ms = int(TIMEOUT_CONEXION * 1000)
         try:
             return cv2.VideoCapture(self.url, cv2.CAP_FFMPEG,
@@ -574,8 +473,8 @@ class FuenteOpenCV(_Fuente):
             t_sig = time.time()
             ultimo_ok, fallos = time.time(), 0
             while not self._detener.is_set():
-                if not cap.grab():                       # grab = sin conversión a BGR
-                    if self.es_archivo:                  # fin del archivo: vuelve al inicio
+                if not cap.grab():                       # grab sin conversión a BGR
+                    if self.es_archivo:                  # fin del archivo: volver al inicio
                         fallos += 1
                         if fallos > 3:
                             break
@@ -588,7 +487,7 @@ class FuenteOpenCV(_Fuente):
                     continue
                 fallos, ultimo_ok = 0, time.time()
                 self._llego_frame()
-                if self._pedido.is_set():                # solo el frame que YOLO va a usar
+                if self._pedido.is_set():                # solo el cuadro que se va a analizar
                     ok, frame = cap.retrieve()
                     if ok:
                         self._pedido.clear()
@@ -603,7 +502,7 @@ class FuenteOpenCV(_Fuente):
                             self._frame = frame
                             self._ver += 1
                             self._t = ultimo_ok
-                if periodo:                              # archivo: a velocidad real
+                if periodo:                              # archivo a velocidad real
                     t_sig += periodo
                     espera = t_sig - time.time()
                     if espera > 0:
@@ -618,9 +517,8 @@ class FuenteOpenCV(_Fuente):
 
 class FuenteMJPEG(_Fuente):
     """
-    Stream MJPEG por http (IP Webcam, simulador). Guarda solo los BYTES de los últimos JPEG
-    (COLA_JPEG) y decodifica el más reciente cuando YOLO lo pide. Si el servidor no manda
-    MJPEG, pasa a OpenCV.
+    Stream MJPEG por HTTP. Guarda los bytes de los últimos JPEG y decodifica el más reciente
+    cuando se pide. Si el servidor no envía MJPEG se usa OpenCV.
     """
     SOI, EOI = b"\xff\xd8", b"\xff\xd9"
 
@@ -646,8 +544,7 @@ class FuenteMJPEG(_Fuente):
             return self._jpg, self._ver, self._t
 
     def jpeg_despues(self, seq):
-        """[OPT] (bytes, seq, t) del JPEG más VIEJO que aún se guarda con número > seq, o None.
-        Así el reenvío manda los cuadros en orden y no pierde los que llegaron juntos."""
+        """(bytes, seq, t) del JPEG más antiguo guardado con número > seq, o None."""
         with self._lock:
             for r in self._cola:
                 if r[1] > seq:
@@ -668,8 +565,7 @@ class FuenteMJPEG(_Fuente):
         if img is None:
             return None, v
         if not self._flag_listo:
-            # 1er frame: si la cámara manda imágenes grandes, las siguientes se decodifican
-            # ya reducidas a 1/2, 1/4 u 1/8 (mucho más barato que decodificar y redimensionar)
+            # si las imágenes son grandes, las siguientes se decodifican ya reducidas (IMREAD_REDUCED_*)
             self._flag_listo = True
             f = max(img.shape[:2]) / self.lado
             self._flag = (cv2.IMREAD_REDUCED_COLOR_8 if f >= 8 else
@@ -681,15 +577,14 @@ class FuenteMJPEG(_Fuente):
         return _reducir(img, self.lado), v
 
     def _url_actual(self):
-        """[AUTO] 'http://auto:8080/video' -> con la IP de la laptop de AHORA (None si aún no se sabe)."""
+        """'http://auto:8080/video' con la IP actual de la laptop, o None si aún no se conoce."""
         if "//auto:" not in self.url and "//auto/" not in self.url:
             return self.url
         ip = HOST_AUTO() if HOST_AUTO else None
         return self.url.replace("//auto", f"//{ip}", 1) if ip else None
 
     def _avisar(self, txt):
-        """Imprime un error de conexión, pero el mismo solo cada 30 s (si no, el log se llena
-        mientras la laptop está apagada)."""
+        """Imprime un error de conexión, el mismo como máximo cada 30 s."""
         ahora = time.time()
         if txt != getattr(self, "_ult_aviso", None) or ahora - getattr(self, "_t_aviso", 0) > 30:
             self._ult_aviso, self._t_aviso = txt, ahora
@@ -727,7 +622,7 @@ class FuenteMJPEG(_Fuente):
             print(f"[CAMARA] Conectada (MJPEG): {url}")
             self.conectada = True
             buf = bytearray()
-            inicio, busca = -1, 0       # inicio = hay un SOI en buf[0]; busca = desde dónde buscar EOI
+            inicio, busca = -1, 0       # inicio: hay un SOI en buf[0]; busca: desde dónde buscar EOI
             try:
                 while not self._detener.is_set():
                     trozo = resp.read1(65536)           # timeout del socket = TIMEOUT_CONEXION
@@ -760,7 +655,7 @@ class FuenteMJPEG(_Fuente):
                             self._jpg = jpg
                         for _ in nuevos:
                             self._llego_frame()
-                    if len(buf) > 8_000_000:            # algo raro: no crecer sin límite
+                    if len(buf) > 8_000_000:            # límite de seguridad
                         buf.clear()
                         inicio = -1
             except (socket.timeout, OSError) as e:
@@ -781,9 +676,9 @@ def crear_fuente(url, lado):
     return FuenteOpenCV(url, lado).iniciar()
 
 
-# =============================================================================
-# IDENTIFICACIÓN (por cámara): 'carro 1', 'moto 2'... votando la categoría
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Identificación por cámara ('carro 1', 'moto 2'...) por votación de categoría
+# ---------------------------------------------------------------------------
 class Identificador:
     def __init__(self):
         self.reiniciar()
@@ -819,7 +714,7 @@ class Identificador:
 
     @property
     def vistos_por_categoria(self):
-        """Vehículos distintos (IDs fijados) por categoría desde el inicio / último reinicio."""
+        """Vehículos distintos por categoría desde el inicio o el último reinicio."""
         return dict(zip(ORDEN_CAT, self._contador))
 
     def limpiar(self, max_inactivo=120.0):
@@ -837,7 +732,7 @@ def _vacio():
 
 
 class Camara:
-    """Estado de una cámara: su fuente, su tracker, su numeración y su último resultado."""
+    """Estado de una cámara: fuente, tracker, numeración y último resultado."""
 
     def __init__(self, nombre, url, lado, cfg_tracker):
         self.nombre = nombre
@@ -849,7 +744,7 @@ class Camara:
         self.resultado = _vacio()
         self.salida = None           # (n, frame, resultado) para la pantalla
         self.n = 0
-        self.fps = 0.0               # análisis por segundo de ESTA cámara
+        self.fps = 0.0               # análisis por segundo de esta cámara
         self._t_ult = None
 
     def reiniciar(self):
@@ -877,7 +772,7 @@ class Camara:
             for k in range(n):
                 ci, cf, tid = int(cats[k]), float(confs[k]), ids[k]
                 if ci < 0 or (tid is None and cf < CONF):
-                    continue                                 # débil y sin ID: no cuenta
+                    continue                                 # débil y sin ID
                 num = None
                 if tid is not None:
                     ci, num = self.ident.etiquetar(tid, ci)
@@ -897,28 +792,24 @@ class Camara:
         return self.resultado
 
 
-# =============================================================================
-# PUBLICADOR (RL + datos para PC externa / nube)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Publicador
+# ---------------------------------------------------------------------------
 class Publicador:
     """
-        pub.suscribir_rl(fn)      fn(np.float32 vector) - para el agente RL
-        pub.suscribir_datos(fn)   fn(dict)              - para nube / dashboard / CSV
-        pub.suscribir_det(fn)     fn(idx_cam, seq, t, ancho, alto, cajas, frame) tras CADA
-                                  análisis, solo mientras pub.det_activo sea True (lo pone
-                                  quien envía video cuando algún destino lo pide). cajas en
-                                  píxeles del frame analizado (ancho x alto, ya reducido):
-                                  (x1, y1, x2, y2, cat_idx, num | None, conf, id | -1).
-                                  frame = el cuadro analizado (NO modificarlo).
-        pub.cola_rl.get()         último vector del RL
-    Los callbacks se llaman desde el hilo de detección: deben ser rápidos (si mandan algo
-    por red, que lo hagan en otro hilo / con una cola).
+    pub.suscribir_rl(fn)      fn(np.float32 vector)
+    pub.suscribir_datos(fn)   fn(dict)
+    pub.suscribir_det(fn)     fn(idx_cam, seq, t, ancho, alto, cajas, frame) tras cada análisis,
+                              solo mientras pub.det_activo sea True.
+                              cajas: (x1, y1, x2, y2, cat_idx, num | None, conf, id | -1)
+    pub.cola_rl.get()         último vector del RL
+    Los callbacks se ejecutan en el hilo de detección y deben ser rápidos.
     """
 
     def __init__(self):
         self._rl, self._datos, self._det = [], [], []
-        self._analisis = []          # fn(idx_cam, t_cap, ancho, alto, cajas) tras CADA análisis
-        self.det_activo = False      # bandera barata: False = no se llama a nadie (costo cero)
+        self._analisis = []          # fn(idx_cam, t_cap, ancho, alto, cajas)
+        self.det_activo = False      # False = no se llama a nadie
         self.cola_rl = queue.Queue(maxsize=1)
 
     def suscribir_rl(self, fn):
@@ -931,14 +822,13 @@ class Publicador:
         self._det.append(fn)
 
     def suscribir_analisis(self, fn):
-        """fn(idx_cam, t_cap, ancho, alto, cajas) tras CADA análisis de YOLO (hilo de detección:
-        debe ser rápido). La usa rl_conteos.py para contar vehículos por zona para el semáforo."""
+        """fn(idx_cam, t_cap, ancho, alto, cajas) tras cada análisis. La usa rl_conteos.py."""
         self._analisis.append(fn)
 
     def publicar_analisis(self, idx_cam, t_cap, frame, cajas):
         alto, ancho = frame.shape[:2]
         for fn in self._analisis:
-            try:                     # un error del enlace con el semáforo NUNCA detiene el conteo
+            try:                     # un error del enlace no detiene el conteo
                 fn(idx_cam, t_cap, ancho, alto, cajas)
             except Exception as e:
                 if not getattr(self, "_aviso_analisis", False):
@@ -995,14 +885,14 @@ class Publicador:
 
 
 def enviar_a_rl(estado):
-    """Reemplázala por la de tu agente RL."""
+    """Destino por defecto del vector de estado."""
     if IMPRIMIR_RL:
         print(f"[RL ] estado = {estado.tolist()}")
 
 
-# =============================================================================
-# DIBUJO (solo si hay ventana)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Dibujo (solo con ventana)
+# ---------------------------------------------------------------------------
 def _color_texto(bgr):
     b, g, r = bgr
     return (20, 20, 20) if (0.114 * b + 0.587 * g + 0.299 * r) > 140 else (255, 255, 255)
@@ -1062,15 +952,15 @@ def _sin_senal(lienzo, cam, x0, y0, tw, th):
                 (0, 0, 255), 1, AA)
 
 
-# =============================================================================
-# HILO DE DETECCIÓN (round-robin entre cámaras)
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Detección
+# ---------------------------------------------------------------------------
 _PEDIR_REINICIO = threading.Event()
 _RUTA_TEMP = "/sys/class/thermal/thermal_zone0/temp"
 
 
 def temperatura_cpu():
-    """°C de la CPU (Raspberry Pi / Linux). None en Windows."""
+    """Temperatura de la CPU en °C, o None si no está disponible."""
     try:
         with open(_RUTA_TEMP) as f:
             return int(f.read().strip()) / 1000.0
@@ -1087,7 +977,7 @@ def _leer(ruta):
 
 
 def _bits_frenada():
-    """Bits de 'vcgencmd get_throttled' (Raspberry Pi), o None si no se puede saber."""
+    """Bits de 'vcgencmd get_throttled', o None."""
     try:
         import subprocess
         r = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=3)
@@ -1097,8 +987,8 @@ def _bits_frenada():
 
 
 def _avisos_frenada(v, desde_arranque=True):
-    """Texto de los problemas de energía/temperatura que indica get_throttled."""
-    d = 16 if desde_arranque else 0          # bits 16-19 = "ocurrió desde que arrancó"; 0-3 = "ahora"
+    """Descripción de los problemas de energía o temperatura de get_throttled."""
+    d = 16 if desde_arranque else 0          # bits 16-19: desde el arranque; 0-3: ahora
     avisos = []
     if v & (0x1 << d):
         avisos.append("BAJO VOLTAJE (usa la fuente oficial de 5,1 V / 3 A y un cable corto)")
@@ -1117,12 +1007,9 @@ _ESCRITORIOS = ("lxsession", "lxpanel", "wayfire", "labwc", "pcmanfm", "Xorg", "
 
 def diagnostico_pi(sin_pantalla):
     """
-    [OPT] Al arrancar (solo Linux): revisa lo que más frena a la Pi y lo dice UNA vez.
-      - Python de 32 bits: ncnn rinde mucho menos (ojo: con kernel de 64 bits 'uname -m' dice
-        aarch64 aunque los programas sean de 32 bits; por eso se mira el propio Python).
-      - Bajo voltaje / throttling (vcgencmd), gobernador 'powersave', RAM libre baja.
-      - Escritorio gráfico abierto mientras se corre --sin-pantalla (gasta RAM y CPU).
-    Luego cada 60 s solo avisa si APARECE un problema de energía/temperatura nuevo.
+    Revisión al arrancar (Linux): Python de 32 bits, bajo voltaje o throttling, gobernador de
+    CPU, RAM libre y escritorio abierto sin ventana. Luego cada 60 s avisa solo de problemas
+    de energía o temperatura nuevos.
     """
     if not sys.platform.startswith("linux"):
         return
@@ -1209,11 +1096,11 @@ def _log_estado(camaras, fps_det, estado=None):
 
 def _analizar_y_publicar(cam, k_cam, det, frame, pub, mostrar, estado):
     r = cam.analizar(det, frame)
-    # hora de llegada del cuadro (las fuentes viejas no la guardan: el recién tomado es el actual)
+    # hora de llegada del cuadro
     t_cap = getattr(cam.fuente, "t_tomado", 0) or time.time()
-    if pub._analisis:                      # [RL] conteo por zona para el semáforo
+    if pub._analisis:                      # conteo por zona para el semáforo
         pub.publicar_analisis(k_cam, t_cap, frame, r["cajas"])
-    if getattr(pub, "det_activo", False):  # [VIDEO v2] algún destino quiere video
+    if getattr(pub, "det_activo", False):  # algún destino pide video
         pub.publicar_det(k_cam, cam.ver, t_cap, frame, r["cajas"])
     if mostrar or estado.get("video_remoto"):   # ventana local
         cam.n += 1
@@ -1221,8 +1108,7 @@ def _analizar_y_publicar(cam, k_cam, det, frame, pub, mostrar, estado):
 
 
 def _preparar_hilo(nucleo=None, nice=None):
-    """[OPT] Linux: fija el hilo ACTUAL a un núcleo y/o le baja la prioridad (solo a este hilo).
-    Devuelve qué se pudo hacer; si algo falla, el hilo sigue igual que antes."""
+    """Fija el hilo actual a un núcleo y/o baja su prioridad (Linux). Devuelve lo aplicado."""
     if not sys.platform.startswith("linux"):
         return ""
     tid = threading.get_native_id()
@@ -1235,7 +1121,7 @@ def _preparar_hilo(nucleo=None, nice=None):
             pass
     if nice is not None:
         try:
-            os.setpriority(os.PRIO_PROCESS, tid, nice)     # en Linux con un TID: solo este hilo
+            os.setpriority(os.PRIO_PROCESS, tid, nice)     # con un TID afecta solo a este hilo
             hecho.append(f"nice {nice}")
         except (OSError, AttributeError):
             pass
@@ -1244,12 +1130,9 @@ def _preparar_hilo(nucleo=None, nice=None):
 
 def _trabajador(det, camaras, pub, detener, mostrar, estado, cuenta, w, gen,
                 nucleo=None, extra=False):
-    """Toma por turnos la siguiente cámara LIBRE que tenga un cuadro nuevo (reparto parejo
-    aunque haya más cámaras que trabajadores). Cada cámara tiene un candado: su tracker lo
-    usa un solo hilo a la vez y sus cuadros se analizan en orden. Con su propia red NCNN de 1
-    hilo, un trabajador no espera a los demás (ver TRABAJADORES).
-    extra = True: trabajador de prioridad mínima que se pausa si la CPU se calienta
-    (TRABAJADOR_EXTRA)."""
+    """Toma por turnos la siguiente cámara libre con un cuadro nuevo. Cada cámara tiene un
+    candado para que su tracker lo use un solo hilo y sus cuadros se analicen en orden.
+    extra = True: trabajador de baja prioridad que se pausa por temperatura."""
     hecho = _preparar_hilo(nucleo, 19 if extra else None)
     if hecho:
         print(f"[MODELO] Trabajador {'extra' if extra else w + 1}: {hecho}")
@@ -1261,9 +1144,9 @@ def _trabajador(det, camaras, pub, detener, mostrar, estado, cuenta, w, gen,
     t_temp, pausado = 0.0, False
     try:
         while not detener.is_set():
-            if gen[0] != mi_gen:                       # tecla r: lo hace el coordinador
+            if gen[0] != mi_gen:                       # reinicio (tecla r): lo hace el coordinador
                 mi_gen = gen[0]
-            if extra:                                  # [OPT] pausa por temperatura (con histéresis)
+            if extra:                                  # pausa por temperatura con histéresis
                 ahora = time.time()
                 if ahora - t_temp >= 2.0:
                     t_temp = ahora
@@ -1283,7 +1166,7 @@ def _trabajador(det, camaras, pub, detener, mostrar, estado, cuenta, w, gen,
             k_cam, cam = i, camaras[i]
             i = (i + 1) % n
             frame = None
-            if cam._candado.acquire(blocking=False):  # otro trabajador la está analizando: siguiente
+            if cam._candado.acquire(blocking=False):  # ocupada por otro trabajador
                 try:
                     if not (periodo_min and cam._t_ult and time.time() - cam._t_ult < periodo_min):
                         frame, cam.ver = cam.fuente.tomar(cam.ver)
@@ -1300,13 +1183,12 @@ def _trabajador(det, camaras, pub, detener, mostrar, estado, cuenta, w, gen,
                         cuenta[w] += 1
                 finally:
                     cam._candado.release()
-            camaras[i].fuente.pedir()                  # [PREFETCH] la siguiente se prepara
+            camaras[i].fuente.pedir()                  # la siguiente se prepara mientras tanto
             if frame is None:
                 vacias += 1
                 if vacias >= n:
                     vacias = 0
-                    # ninguna cámara tiene cuadro nuevo: pausa corta; si todas están caídas,
-                    # pausa larga (no gastar CPU girando mientras se reconectan)
+                    # sin cuadros nuevos: pausa corta; si todas las cámaras están caídas, pausa larga
                     if not any(c.fuente.conectada for c in camaras):
                         time.sleep(0.1)
                     else:
@@ -1320,8 +1202,7 @@ def _trabajador(det, camaras, pub, detener, mostrar, estado, cuenta, w, gen,
 
 
 def hilo_deteccion(det, camaras, pub, detener, mostrar, estado):
-    """Coordina: lanza los trabajadores (TRABAJADORES, cada uno con un grupo fijo de cámaras y
-    su propia red) y se encarga de publicar los datos y el log aunque no lleguen cuadros."""
+    """Lanza los trabajadores y publica los datos y el estado aunque no lleguen cuadros."""
     n = len(camaras)
     usa_ncnn = getattr(det, "motor", None) is not None
     w_normales = max(1, min(TRABAJADORES, n)) if usa_ncnn else 1
@@ -1330,7 +1211,7 @@ def hilo_deteccion(det, camaras, pub, detener, mostrar, estado):
         nucleos = sorted(os.sched_getaffinity(0)) if linux else []
     except (OSError, AttributeError):
         nucleos = []
-    # [OPT] 4º trabajador de baja prioridad: solo si sobra un núcleo y una cámara para él
+    # trabajador extra: solo si sobra un núcleo y una cámara
     extra = (usa_ncnn and TRABAJADOR_EXTRA and linux and TRABAJADORES > 1
              and len(nucleos) > w_normales and n > w_normales)
     w_total = w_normales + (1 if extra else 0)
@@ -1338,14 +1219,13 @@ def hilo_deteccion(det, camaras, pub, detener, mostrar, estado):
     for _ in range(w_total - 1):
         try:
             dets.append(det.clonar())
-        except Exception as e:                         # sin RAM, etc.: los que se pudieron
+        except Exception as e:                         # p. ej. sin RAM
             print(f"[MODELO] No pude crear otro trabajador ({type(e).__name__}: {e}). Sigo con {len(dets)}.")
             break
     if len(dets) < w_total:
         extra = False
     w_total = len(dets)
-    # [OPT] núcleos: el extra en el primero (ahí también corren cámaras, red e interrupciones);
-    # los normales, uno en cada uno de los siguientes
+    # núcleos: el extra en el primero, los normales uno en cada uno de los siguientes
     fijar = FIJAR_NUCLEOS and TRABAJADORES > 1 and len(nucleos) >= w_total and len(nucleos) > 1
     asignados = [None] * w_total
     if fijar:
@@ -1375,7 +1255,7 @@ def hilo_deteccion(det, camaras, pub, detener, mostrar, estado):
         h.start()
     t_pub = t_log = t_fps = time.time()
     hechas = hechas_extra = 0
-    fps_det = None                     # inferencias REALES por segundo (todas las cámaras)
+    fps_det = None                     # inferencias por segundo (todas las cámaras)
     try:
         while not detener.is_set():
             if _PEDIR_REINICIO.is_set():
@@ -1409,9 +1289,9 @@ def hilo_deteccion(det, camaras, pub, detener, mostrar, estado):
         h.join(timeout=3)
 
 
-# =============================================================================
-# MAIN
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
 def _leer_argumentos():
     banderas = {"--pantalla", "--sin-pantalla"}
     resto = [a for a in sys.argv[1:] if a not in banderas]
@@ -1420,7 +1300,7 @@ def _leer_argumentos():
         lista = []
         for k, a in enumerate(resto):
             nombre = a.split("=", 1)[0]
-            if "=" in a and nombre.isidentifier():         # Norte=url (no rompe URLs con '=')
+            if "=" in a and nombre.isidentifier():         # Norte=url
                 url = a.split("=", 1)[1]
             else:
                 nombre, url = f"Cam{k + 1}", a
@@ -1439,37 +1319,35 @@ def _leer_argumentos():
 
 
 def _hay_pantalla():
-    """En la Pi por SSH o como servicio no hay escritorio: abrir una ventana ahí haría que
-    Qt cierre el programa entero de golpe (no se puede atrapar), así que se revisa antes."""
+    """True si se puede abrir una ventana. Sin escritorio Qt aborta el programa, así que se
+    comprueba antes."""
     if not sys.platform.startswith("linux"):
         return True
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
 def _cerrar_con_senal():
-    """systemctl stop (SIGTERM) o el agente (SIGINT / CTRL_BREAK en Windows) cierran el
-    programa LIMPIO, igual que Ctrl+C: se ejecuta el 'finally' de main (cámaras, envío)."""
+    """SIGTERM / SIGINT cierran el programa igual que Ctrl+C (se ejecuta el finally de main)."""
     def salir(*_):
         raise KeyboardInterrupt
     for nombre in ("SIGTERM", "SIGBREAK"):
         if hasattr(signal, nombre):
             try:
                 signal.signal(getattr(signal, nombre), salir)
-            except (ValueError, OSError):        # no estamos en el hilo principal
+            except (ValueError, OSError):        # fuera del hilo principal
                 pass
 
 
 def main(extension=None):
     """
-    extension: función opcional extension(camaras, pub, detener, estado, lado) que se llama
-    al arrancar y devuelve un objeto con .detener() (o None). La usa 
-    conteo4_nube.py para mandar datos y video (a la laptop y/o AWS) sin tocar este archivo.
+    extension: función opcional extension(camaras, pub, detener, estado, lado) que devuelve
+    un objeto con .detener(), o None. La usa conteo4_laptop.py para el envío de datos y video.
     """
     _cerrar_con_senal()
     lista, mostrar = _leer_argumentos()
     try:
         diagnostico_pi(sin_pantalla=not mostrar)
-    except Exception as e:                 # un diagnóstico nunca debe impedir arrancar
+    except Exception as e:                 # el diagnóstico nunca impide arrancar
         print(f"[PI] No pude revisar el sistema ({type(e).__name__}: {e})")
     det = Detector()
     lado = LADO_TRABAJO or det.imgsz
@@ -1480,7 +1358,7 @@ def main(extension=None):
         print(f"[CAMARA] {c.nombre} -> {c.url}")
 
     pub = Publicador()
-    pub.suscribir_rl(enviar_a_rl)      # <- aquí conectas tu agente RL
+    pub.suscribir_rl(enviar_a_rl)
     print(f"[RL ] orden del estado: {Publicador.orden_estado(camaras)}")
 
     detener = threading.Event()
@@ -1495,7 +1373,7 @@ def main(extension=None):
             try:
                 mostrar_mosaico(camaras, detener, estado, lado, pub)
             except cv2.error as e:
-                # p. ej. opencv-python-headless instalado: no puede abrir ventanas
+                # p. ej. opencv-python-headless: no puede abrir ventanas
                 print(f"[AVISO] No pude abrir la ventana ({str(e).strip()[:120]}). Sigo SIN video.")
                 mostrar = False
         if not mostrar:
@@ -1519,8 +1397,7 @@ def main(extension=None):
 
 class Mosaico:
     """
-    Mosaico 2x2 (1x1, 2x1) con las cajas de YOLO y un pie con el total. Solo redibuja la
-    cámara que cambió. Lo usa la ventana local (la nube v2 ya no recomprime mosaicos).
+    Mosaico 2x2 (1x1, 2x1) con las cajas y el total. Solo redibuja la cámara que cambió.
     """
 
     def __init__(self, camaras, lado, h_pie=20):
@@ -1536,7 +1413,7 @@ class Mosaico:
         self._pie = None
 
     def _crear(self):
-        """El alto del recuadro toma la proporción del 1er video que llega (16:9 o 4:3)."""
+        """El alto del recuadro sigue la proporción del primer video (16:9 o 4:3)."""
         sal = next((c.salida for c in self.camaras if c.salida is not None), None)
         if sal is None:
             return False
@@ -1592,19 +1469,18 @@ def mostrar_mosaico(camaras, detener, estado, lado, pub=None):
     periodo = 1.0 / FPS_MAX_PANTALLA
     t_ult = 0.0
     pendiente = False
-    n_sem, t_sem, error_sem = None, 0.0, False      # [RL] ventana del semáforo
+    n_sem, t_sem, error_sem = None, 0.0, False      # ventana del semáforo
     while not detener.is_set():
         pendiente = mosaico.actualizar(estado.get("fps_det")) or pendiente
         ahora = time.time()
-        # [RL] estado del semáforo (rl_zonas.json: "interfaz": true). Se redibuja al cambiar
-        # (~1/s) y cada 1 s aunque no cambie, para que se note si deja de llegar.
+        # estado del semáforo: se redibuja al cambiar y cada 1 s
         sem = getattr(pub, "semaforo", None) if pub is not None else None
         if sem is not None and not error_sem and (sem.get("n") != n_sem or ahora - t_sem >= 1.0):
             n_sem, t_sem = sem.get("n"), ahora
             try:
                 import rl_conteos
                 cv2.imshow(TITULO_SEMAFORO, rl_conteos.dibujar_panel(sem))
-            except Exception as e:                  # nunca tumbar la ventana del conteo
+            except Exception as e:                  # un error aquí no cierra la ventana
                 error_sem = True
                 print(f"[RL] No pude dibujar el semáforo: {type(e).__name__}: {e}")
         if pendiente and ahora - t_ult >= periodo:
@@ -1613,14 +1489,14 @@ def mostrar_mosaico(camaras, detener, estado, lado, pub=None):
                 lienzo, None, fx=ESCALA_VENTANA, fy=ESCALA_VENTANA, interpolation=cv2.INTER_LINEAR)
             cv2.imshow(titulo, vista)
             t_ult = ahora
-            pendiente = False               # si no tocaba mostrar, queda pendiente
+            pendiente = False               # queda pendiente para el próximo refresco
         k = cv2.waitKey(20) & 0xFF
         if k in (ord('q'), 27):
             break
         if k == ord('r'):
             _PEDIR_REINICIO.set()
         if mosaico.lienzo is not None:
-            try:                            # cerraron la ventana con la X
+            try:                            # ventana cerrada con la X
                 if cv2.getWindowProperty(titulo, cv2.WND_PROP_VISIBLE) < 1:
                     break
             except cv2.error:
