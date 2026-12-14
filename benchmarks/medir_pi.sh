@@ -19,14 +19,14 @@ REPO="$(dirname "$AQUI")"
 SERVICIOS="conteo4-rl semaforo-rl"
 UNIDAD=/etc/systemd/system/conteo4-rl.service
 
-# Carpeta instalada (Agente o Sin_Agente) y su python, leídos del servicio del conteo
+# Carpeta instalada y su python, leídos del servicio del conteo
 DIR=""; PY=""
 if [ -f "$UNIDAD" ]; then
     DIR="$(sed -n 's/^WorkingDirectory=//p' "$UNIDAD" | head -1)"
     PY="$(sed -n 's/^ExecStart=//p' "$UNIDAD" | tail -1 | awk '{print $1}')"
 fi
 if [ -z "$DIR" ] || [ ! -f "$DIR/bench_pi.py" ]; then
-    if [ -d "$REPO/Agente" ]; then DIR="$REPO/Agente"; else DIR="$REPO/Sin_Agente"; fi
+    DIR="$REPO/Agente"
 fi
 if [ -z "$PY" ] || [ ! -x "$PY" ]; then
     if [ -x "$HOME/yolo_env/bin/python" ]; then PY="$HOME/yolo_env/bin/python"; else PY="$(command -v python3)"; fi
