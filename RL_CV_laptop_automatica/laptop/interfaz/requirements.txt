@@ -1,4 +1,0 @@
-PySide6
-websockets>=13
-numpy
-opencv-python

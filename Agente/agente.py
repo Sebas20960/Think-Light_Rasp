@@ -14,8 +14,8 @@
 #
 # El agente NO corre los programas: los prende y apaga como servicios. Así, si el agente se
 # cae, el semáforo sigue funcionando igual (y systemd revive al agente a los 5 s).
-# Iniciar = "systemctl enable --now" (queda prendido también al encender la Pi);
-# Detener = "systemctl disable --now" (queda apagado también al encender la Pi).
+# Iniciar = "systemctl start", Detener = "systemctl stop". Al encender la Pi solo arranca el
+# agente: el conteo y el semáforo esperan al botón "Iniciar sistema" de la laptop.
 #
 # Uso: lo instala instalar_rl.sh como servicio "agente-rl". A mano:
 #     python agente.py                      (normal, en la Pi)
@@ -214,13 +214,12 @@ class Systemd:
         u = SERVICIOS[prog]
         if accion == "iniciar":
             self._sudo("reset-failed", u)
-            return self._sudo("enable", "--now", u)
+            return self._sudo("start", u)
         if accion == "detener":
-            return self._sudo("disable", "--now", u)
+            return self._sudo("stop", u)
         if accion == "reiniciar":
             self._sudo("reset-failed", u)
-            ok, msg = self._sudo("enable", u)
-            return self._sudo("restart", u) if ok else (ok, msg)
+            return self._sudo("restart", u)
         return False, f"acción desconocida: {accion}"
 
     def apagar(self, verbo):            # "reboot" | "poweroff"
@@ -320,7 +319,7 @@ class Simulado:
         self.anotar = anotar
         self.journal_ok = True
         self.sudo_ok = True
-        self._s = {p: {"activo": "active", "habilitado": True, "desde": time.time() - 3600,
+        self._s = {p: {"activo": "inactive", "habilitado": False, "desde": None,
                        "reinicios": 0, "t_arranque": 0.0} for p in SERVICIOS}
         self._lock = threading.Lock()
         threading.Thread(target=self._mensajes, name="sim-mensajes", daemon=True).start()
@@ -348,9 +347,8 @@ class Simulado:
             if accion in ("iniciar", "reiniciar"):
                 if accion == "reiniciar" or s["activo"] != "active":
                     s["activo"], s["t_arranque"] = "activating", time.time() + 3
-                s["habilitado"] = True
             elif accion == "detener":
-                s["activo"], s["habilitado"], s["desde"] = "inactive", False, None
+                s["activo"], s["desde"] = "inactive", None
                 if prog == "semaforo":
                     self.anotar(prog, "Pines liberados (simulado): todo quedó en ROJO")
             else:
@@ -580,7 +578,7 @@ class Agente:
             if errores:
                 return self.responder(d, False, "; ".join(errores))
             hecho = {"iniciar": "iniciado", "detener": "detenido", "reiniciar": "reiniciado"}[accion]
-            extra = (" Queda así también al encender la Pi." if accion != "reiniciar" else "")
+            extra = ""
             sujeto = {"conteo": "Conteo", "semaforo": "Semáforo", "todo": "Conteo y semáforo"}[prog]
             plural = "s" if prog == "todo" else ""
             return self.responder(d, True, f"{sujeto} {hecho}{plural}.{extra}")
@@ -592,6 +590,8 @@ class Agente:
             except (ValueError, OSError) as e:
                 return self.responder(d, False, f"No guardé las opciones: {e}")
             self.anotar("agente", f"Opciones de {prog} guardadas: {O.comando(prog, limpias)}")
+            if d.get("reiniciar") and self.serv.estado(prog).get("activo") not in ("active", "activating"):
+                return self.responder(d, True, "Opciones guardadas: se usan cuando lo inicies.")
             if d.get("reiniciar"):
                 self.ocupado = f"Reiniciando {nombres[prog]} con las opciones nuevas…"
                 self._t_estado = 0.0

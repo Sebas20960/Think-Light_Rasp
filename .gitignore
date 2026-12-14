@@ -1,10 +1,10 @@
-# Respaldos, videos y archivos generados (no se suben)
-_respaldo*/
-*.mp4
-*.avi
+# Archivos que se crean al usar el sistema (no se suben)
 __pycache__/
 *.pyc
 *.db
 *.log
-raspberry/opciones_pi.json
-**/raspberry/opciones_pi.json
+*.mp4
+*.avi
+_respaldo*/
+opciones_pi.json
+semaforo/registros/

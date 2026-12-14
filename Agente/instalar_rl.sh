@@ -2,7 +2,9 @@
 # =============================================================================
 # instalar_rl.sh  -  RL_CV_laptop_automatica: deja TODO funcionando solo en la Raspberry.
 #
-# Crea 3 servicios (arrancan solos al encender la Pi y se reviven si se caen):
+# Crea 3 servicios (se reviven solos si se caen). Al encender la Pi SOLO arranca el agente: el
+# conteo y el semáforo esperan a que los inicies con el botón "Iniciar sistema" de la laptop
+# (o "semaforo iniciar" en la Pi).
 #   conteo4-rl   el CONTEO con YOLO   (lanzar.py conteo   -> conteo4_laptop.py + opciones)
 #   semaforo-rl  el SEMÁFORO con RL   (lanzar.py semaforo -> semaforo/principal_pi.py + opciones)
 #   agente-rl    el CONTROL REMOTO: la laptop prende/apaga/reinicia los dos de arriba, cambia
@@ -18,8 +20,10 @@
 #   - Comprueba el python de YOLO (ncnn, OpenCV, websockets) y el del semáforo (python3 del
 #     sistema con numpy y gpiozero; si faltan, los instala con apt).
 #   - Permiso de sudo SIN clave SOLO para estas órdenes (/etc/sudoers.d/rl-agente):
-#     systemctl enable/disable/restart/reset-failed de conteo4-rl y semaforo-rl, reboot y
+#     systemctl start/stop/restart/reset-failed de conteo4-rl y semaforo-rl, reboot y
 #     poweroff. Nada más.
+#   - Atajo "semaforo" (/usr/local/bin/semaforo): los comandos de modo.sh desde cualquier
+#     carpeta. "semaforo ayuda" muestra la lista.
 #   - Apaga los servicios viejos (conteo4, conteo4-laptop, conteo4-agente…): con dos conteos
 #     se contaría dos veces y chocarían en el puerto 5050.
 # Volver a ejecutarlo es seguro (actualiza los servicios y conserva las opciones).
@@ -182,7 +186,7 @@ EOF
 echo "==> Permiso para que el agente maneje los servicios (/etc/sudoers.d/rl-agente)..."
 CMDS=""
 for u in conteo4-rl semaforo-rl; do
-    for a in "enable --now" "disable --now" "enable" "restart" "reset-failed"; do
+    for a in "start" "stop" "restart" "reset-failed"; do
         CMDS="$CMDS, $SC $a $u"
     done
 done
@@ -198,19 +202,30 @@ fi
 rm -f "$TMP"
 
 sudo systemctl daemon-reload
-for s in conteo4-rl semaforo-rl agente-rl; do
-    sudo systemctl enable "$s" > /dev/null 2>&1
-    sudo systemctl restart "$s"
+# ---- atajo "semaforo": los comandos de modo.sh desde cualquier carpeta (semaforo ayuda)
+printf '#!/usr/bin/env bash\n# Creado por instalar_rl.sh: atajo para %s/modo.sh\nexec bash "%s/modo.sh" "$@"\n' \
+    "$DIR" "$DIR" | sudo tee /usr/local/bin/semaforo > /dev/null
+sudo chmod 755 /usr/local/bin/semaforo
+echo "==> Atajo creado: semaforo ayuda  (lista de comandos)"
+# el agente arranca al encender la Pi; el conteo y el semáforo NO (los inicia la laptop). Si ya
+# estaban corriendo, se reinician para tomar los servicios nuevos; si no, siguen apagados.
+for s in conteo4-rl semaforo-rl; do
+    sudo systemctl disable "$s" > /dev/null 2>&1 || true
+    sudo systemctl try-restart "$s" || true
 done
+sudo systemctl enable agente-rl > /dev/null 2>&1
+sudo systemctl restart agente-rl
 sleep 3
 echo
 echo "================================================================"
-for s in conteo4-rl semaforo-rl agente-rl; do
-    if systemctl is-active --quiet $s; then echo " $s: CORRIENDO"; else echo " $s: [ERROR] no arrancó -> sudo journalctl -u $s -n 50"; fi
+if systemctl is-active --quiet agente-rl; then echo " agente-rl: CORRIENDO"; else echo " agente-rl: [ERROR] no arrancó -> sudo journalctl -u agente-rl -n 50"; fi
+for s in conteo4-rl semaforo-rl; do
+    if systemctl is-active --quiet $s; then echo " $s: CORRIENDO"; else echo " $s: detenido (espera el botón Iniciar sistema)"; fi
 done
 echo
+echo " Para arrancar YOLO y el semáforo: botón \"Iniciar sistema\" en la laptop (o: semaforo iniciar)."
 echo " Desde la laptop: Modo avanzado -> pestaña Raspberry (iniciar, detener, opciones, mensajes)."
-echo " En la Pi:        bash modo.sh estado | logs | reiniciar | pruebas | auto"
+echo " En la Pi:        semaforo ayuda  (lista de comandos)"
 echo " Opciones ahora:  $PY_SEM $DIR/opciones_pi.py"
 if [ "$ES_PI" = 0 ]; then
     echo " No es una Raspberry Pi: el semáforo corre con luces simuladas (Sin hardware)."

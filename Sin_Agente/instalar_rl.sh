@@ -132,6 +132,11 @@ WantedBy=multi-user.target
 EOF
 
 sudo systemctl daemon-reload
+# ---- atajo "semaforo": los comandos de modo.sh desde cualquier carpeta (semaforo ayuda)
+printf '#!/usr/bin/env bash\n# Creado por instalar_rl.sh: atajo para %s/modo.sh\nexec bash "%s/modo.sh" "$@"\n' \
+    "$DIR" "$DIR" | sudo tee /usr/local/bin/semaforo > /dev/null
+sudo chmod 755 /usr/local/bin/semaforo
+echo "==> Atajo creado: semaforo ayuda  (lista de comandos)"
 if [ "$VERSION" != final ]; then
     sudo systemctl enable "$SERV_CONTEO" > /dev/null 2>&1
     sudo systemctl restart "$SERV_CONTEO"
@@ -149,6 +154,7 @@ echo " Ver el semáforo en vivo:   sudo journalctl -u semaforo-rl -f"
 echo " Ver el conteo / enlace:    sudo journalctl -u $SERV_CONTEO -f | grep RL"
 echo " Registro de cada corrida:  $DIR/semaforo/registros/pi_*.csv"
 echo " Detener el semáforo (queda todo en rojo):  sudo systemctl stop semaforo-rl"
+echo " Lista de comandos:         semaforo ayuda"
 if [ "$VERSION" = final ]; then
     echo " El conteo lo inicia el agente: 'Iniciar todo' en la laptop o en la web."
 fi
