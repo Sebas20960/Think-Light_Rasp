@@ -1,0 +1,18 @@
+Equipo: aarch64, 4 núcleos, Python 3.13.5 (64 bits)
+ncnn 1.0.20261020
+Cuadro real de http://10.156.231.170:8080/video: 640x360
+
+Midiendo 15 s por prueba (no toques la Pi mientras)...
+  1 trabajador(es):   9.6 inf/s | CPU 45°C 1800 MHz
+  2 trabajador(es):  14.8 inf/s | CPU 48°C 1800 MHz
+  3 trabajador(es):  14.8 inf/s | CPU 49°C 1800 MHz
+  4 trabajador(es):  13.4 inf/s | CPU 50°C 1800 MHz
+  3 trabajadores + bf16:  20.3 inf/s
+
+================ RECOMENDACIÓN ================
+4 vs 3 trabajadores: -10 %  ->  en conteo4.py deja TRABAJADOR_EXTRA = False
+   (el 4º núcleo casi no suma en esta Pi: mejor dejarlo libre para cámaras y red)
+bf16: +37 % de velocidad; detecciones 7 normal vs 7 bf16
+   -> vale la pena: en motor_ncnn.py pon BF16 = True (y revisa que los conteos se vean igual)
+Con 4 cámaras eso son ~3.7 análisis por segundo por cámara.
+Copia estas líneas y compártelas si quieres afinar más.

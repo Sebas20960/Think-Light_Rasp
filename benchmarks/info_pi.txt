@@ -1,0 +1,23 @@
+== fecha ==
+Mon 14 Dec 11:27:26 -05 2026
+== modelo ==
+Raspberry Pi 4 Model B Rev 1.5
+== sistema ==
+Linux semaforoberry 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64 GNU/Linux
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+== memoria ==
+               total        used        free      shared  buff/cache   available
+Mem:           3.7Gi       414Mi       2.5Gi        47Mi       949Mi       3.3Gi
+Swap:          2.0Gi          0B       2.0Gi
+== temperatura ==
+temp=48.2'C
+== frenado ==
+throttled=0x0
+== frecuencias ==
+arm_freq=1800
+frequency(48)=1800457088
+== carpeta y python ==
+/home/gruposemaforo/Desktop/Prueba/Think-Light_V_1/Agente
+/home/gruposemaforo/Desktop/Prueba/venv/bin/python
