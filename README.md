@@ -15,25 +15,24 @@ El repositorio tiene dos versiones. **Instala solo una en la Raspberry Pi**, por
 git clone https://github.com/Sebas20960/Think-Light_V_1.git
 cd Think-Light_V_1/RL_CV_laptop_automatica/raspberry   # o RL_CV_laptop/raspberry
 source ~/yolo_env/bin/activate                          # tu entorno de Python con YOLO
-mkdir -p ~/tmp
-TMPDIR=~/tmp pip install --no-cache-dir -r requirements.txt
+TMPDIR=/var/tmp pip install --no-cache-dir -r requirements.txt
 bash instalar_rl.sh
 ```
 
 Si el instalador agrega tu usuario al grupo `gpio`, reinicia una vez con `sudo reboot`.
 
-### Por qué `TMPDIR=~/tmp`
+### Por qué `TMPDIR=/var/tmp`
 
-En Raspberry Pi OS la carpeta `/tmp` está en la RAM. Mientras instala, pip descomprime ahí paquetes grandes como opencv, numpy o ncnn. Ese espacio se llena y sale `No space left on device`, aunque la tarjeta SD tenga espacio de sobra. Con `TMPDIR=~/tmp`, pip usa una carpeta en la SD, y con `--no-cache-dir` no guarda una copia extra de lo que descarga.
+En Raspberry Pi OS la carpeta `/tmp` está en la RAM. Mientras instala, pip descomprime ahí paquetes grandes como opencv, numpy o ncnn. Ese espacio se llena y sale `No space left on device`, aunque la tarjeta SD tenga espacio de sobra. Con `TMPDIR=/var/tmp`, pip usa `/var/tmp`, una carpeta que ya existe y está en la SD, y con `--no-cache-dir` no guarda una copia extra de lo que descarga.
 
 Para dejarlo fijo y no tener que escribirlo cada vez:
 
 ```bash
-echo 'export TMPDIR=$HOME/tmp' >> ~/.bashrc
+echo 'export TMPDIR=/var/tmp' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-Después de instalar puedes vaciar esa carpeta con `rm -rf ~/tmp/*`.
+pip borra sus archivos temporales al terminar. Si la instalación se corta a la mitad, limpia los restos con `sudo rm -rf /var/tmp/pip-*`.
 
 ## Actualizar la Raspberry Pi
 
