@@ -52,6 +52,22 @@ semaforo reiniciar
 
 Si cambió `instalar_rl.sh`, vuelve a correrlo en la carpeta de tu versión (con el entorno de YOLO activado).
 
+## Si ya lo tenías instalado con las carpetas viejas
+
+Antes el código de la Pi estaba en `RL_CV_laptop/raspberry` y `RL_CV_laptop_automatica/raspberry`. Al hacer `git pull` esas carpetas desaparecen y los servicios instalados dejan de funcionar, porque apuntan a ellas. Hay que correr el instalador una vez desde la carpeta nueva:
+
+```bash
+cd ~/Think-Light_V_1                       # la carpeta donde clonaste el repositorio
+git pull
+ls /etc/systemd/system/conteo4-rl.service.d 2>/dev/null && sudo rm -r /etc/systemd/system/conteo4-rl.service.d && sudo systemctl daemon-reload
+source ~/yolo_env/bin/activate             # tu entorno de Python con YOLO
+cd Agente                                  # o Sin_Agente
+bash instalar_rl.sh
+semaforo ayuda
+```
+
+La tercera línea borra el ajuste manual del conteo (por ejemplo el de la máquina virtual) si existe; si no existe, no hace nada. No hace falta volver a instalar las librerías con pip.
+
 ## Cambiar de una versión a la otra
 
 Las dos versiones usan los mismos servicios (`conteo4-rl`, `semaforo-rl`), así que no hay que desinstalar nada: el instalador de la otra versión los reescribe para que apunten a su carpeta.
