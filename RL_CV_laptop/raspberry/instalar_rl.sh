@@ -25,6 +25,16 @@ USUARIO="$(id -un)"
 
 if [ -n "${VIRTUAL_ENV:-}" ]; then PY="$VIRTUAL_ENV/bin/python"; else PY="${PYTHON:-$(command -v python3)}"; fi
 PY_SEM="/usr/bin/python3"
+
+# ¿Es una Raspberry Pi? En otro Linux (p. ej. una máquina virtual) no hay pines GPIO ni grupo
+# gpio: el semáforo corre con luces simuladas (--sin-hardware) y no se toca el grupo gpio.
+ES_PI=0
+if tr -d '\0' < /proc/device-tree/model 2>/dev/null | grep -qi raspberry; then ES_PI=1; fi
+if [ "$ES_PI" = 0 ]; then
+    echo "[AVISO] Esto no es una Raspberry Pi: no hay pines GPIO. El semáforo usará luces simuladas (--sin-hardware)."
+fi
+EXTRA_SEM=""
+if [ "$ES_PI" = 0 ]; then EXTRA_SEM=" --sin-hardware"; fi
 echo "==> Python de YOLO:      $PY"
 echo "==> Python del semáforo: $PY_SEM"
 
@@ -35,12 +45,15 @@ fi
 if ! "$PY" -c "import lap" 2>/dev/null; then
     echo "[AVISO] Falta 'lap' (ByteTrack). Funciona igual con scipy o sin él, pero para IDs idénticos:  TMPDIR=/var/tmp pip install --no-cache-dir lap"
 fi
-if ! "$PY_SEM" -c "import numpy, gpiozero" 2>/dev/null; then
-    echo "==> Instalando numpy y gpiozero para el semáforo (apt)..."
+PAQUETES=""
+"$PY_SEM" -c "import numpy" 2>/dev/null || PAQUETES="python3-numpy"
+if [ "$ES_PI" = 1 ]; then "$PY_SEM" -c "import gpiozero" 2>/dev/null || PAQUETES="$PAQUETES python3-gpiozero"; fi
+if [ -n "$PAQUETES" ]; then
+    echo "==> Instalando para el semáforo (apt): $PAQUETES..."
     sudo apt-get update -qq
-    sudo apt-get install -y -qq python3-numpy python3-gpiozero
+    sudo apt-get install -y -qq $PAQUETES
 fi
-if ! id -nG "$USUARIO" | grep -qw gpio; then
+if [ "$ES_PI" = 1 ] && getent group gpio > /dev/null && ! id -nG "$USUARIO" | grep -qw gpio; then
     echo "==> Agregando $USUARIO al grupo gpio (para manejar los pines)..."
     sudo usermod -aG gpio "$USUARIO"
 fi
@@ -104,7 +117,7 @@ Wants=$SERV_CONTEO.service
 User=$USUARIO
 WorkingDirectory=$DIR/semaforo
 Environment=PYTHONUNBUFFERED=1
-ExecStart=$PY_SEM $DIR/semaforo/principal_pi.py --modo tiempo_real --velocidad 1
+ExecStart=$PY_SEM $DIR/semaforo/principal_pi.py --modo tiempo_real --velocidad 1$EXTRA_SEM
 # prioridad de CPU alta: el reloj de 1 s (ámbar, verdes) no debe atrasarse aunque YOLO
 # use los 4 núcleos
 Nice=-10
@@ -139,5 +152,6 @@ echo " Detener el semáforo (queda todo en rojo):  sudo systemctl stop semaforo-
 if [ "$VERSION" = final ]; then
     echo " El conteo lo inicia el agente: 'Iniciar todo' en la laptop o en la web."
 fi
-echo " (Si se te agregó al grupo gpio, reinicia la Pi una vez: sudo reboot)"
+if [ "$ES_PI" = 1 ]; then echo " (Si se te agregó al grupo gpio, reinicia la Pi una vez: sudo reboot)"; fi
+if [ "$ES_PI" = 0 ]; then echo " No es una Raspberry Pi: el semáforo corre con luces simuladas (--sin-hardware)."; fi
 echo "================================================================"

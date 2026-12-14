@@ -30,6 +30,14 @@ USUARIO="$(id -un)"
 
 if [ -n "${VIRTUAL_ENV:-}" ]; then PY="$VIRTUAL_ENV/bin/python"; else PY="${PYTHON:-$(command -v python3)}"; fi
 PY_SEM="/usr/bin/python3"
+
+# ¿Es una Raspberry Pi? En otro Linux (p. ej. una máquina virtual) no hay pines GPIO ni grupo
+# gpio: el semáforo corre con luces simuladas (--sin-hardware) y no se toca el grupo gpio.
+ES_PI=0
+if tr -d '\0' < /proc/device-tree/model 2>/dev/null | grep -qi raspberry; then ES_PI=1; fi
+if [ "$ES_PI" = 0 ]; then
+    echo "[AVISO] Esto no es una Raspberry Pi: no hay pines GPIO. El semáforo usará luces simuladas (--sin-hardware)."
+fi
 SC="$(command -v systemctl)"
 echo "==> Python de YOLO y del agente: $PY"
 echo "==> Python del semáforo:         $PY_SEM"
@@ -41,13 +49,16 @@ fi
 if ! "$PY" -c "import lap" 2>/dev/null; then
     echo "[AVISO] Falta 'lap' (ByteTrack). Funciona igual con scipy o sin él, pero para IDs idénticos:  TMPDIR=/var/tmp pip install --no-cache-dir lap"
 fi
-if ! "$PY_SEM" -c "import numpy, gpiozero" 2>/dev/null; then
-    echo "==> Instalando numpy y gpiozero para el semáforo (apt)..."
+PAQUETES=""
+"$PY_SEM" -c "import numpy" 2>/dev/null || PAQUETES="python3-numpy"
+if [ "$ES_PI" = 1 ]; then "$PY_SEM" -c "import gpiozero" 2>/dev/null || PAQUETES="$PAQUETES python3-gpiozero"; fi
+if [ -n "$PAQUETES" ]; then
+    echo "==> Instalando para el semáforo (apt): $PAQUETES..."
     sudo apt-get update -qq
-    sudo apt-get install -y -qq python3-numpy python3-gpiozero
+    sudo apt-get install -y -qq $PAQUETES
 fi
 REINICIAR_PI=0
-if ! id -nG "$USUARIO" | grep -qw gpio; then
+if [ "$ES_PI" = 1 ] && getent group gpio > /dev/null && ! id -nG "$USUARIO" | grep -qw gpio; then
     echo "==> Agregando $USUARIO al grupo gpio (para manejar los pines)..."
     sudo usermod -aG gpio "$USUARIO"
     REINICIAR_PI=1
@@ -71,6 +82,20 @@ with open(O.RUTA, "w", encoding="utf-8") as f:
     json.dump(O.DEFECTO, f, ensure_ascii=False, indent=2)
 print("==> Creado opciones_pi.json con las opciones normales")
 EOF
+fi
+# Sin pines GPIO (no es una Pi): el semáforo siempre con luces simuladas
+if [ "$ES_PI" = 0 ]; then
+    "$PY_SEM" - "$DIR" <<'PYEOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import opciones_pi as O
+todo, _ = O.cargar()
+sem = todo["semaforo"]
+if not sem.get("sin_hardware"):
+    sem["sin_hardware"] = True
+    O.guardar("semaforo", sem)
+    print("==> No es una Raspberry Pi: activé 'Sin hardware' (luces simuladas) en opciones_pi.json")
+PYEOF
 fi
 cat > "$DIR/agente_config.json" <<EOF
 {"systemctl": "$SC", "py_semaforo": "$PY_SEM", "py_conteo": "$PY"}
@@ -187,6 +212,9 @@ echo
 echo " Desde la laptop: Modo avanzado -> pestaña Raspberry (iniciar, detener, opciones, mensajes)."
 echo " En la Pi:        bash modo.sh estado | logs | reiniciar | pruebas | auto"
 echo " Opciones ahora:  $PY_SEM $DIR/opciones_pi.py"
+if [ "$ES_PI" = 0 ]; then
+    echo " No es una Raspberry Pi: el semáforo corre con luces simuladas (Sin hardware)."
+fi
 if [ "$REINICIAR_PI" = 1 ]; then
     echo " (Se te agregó al grupo gpio: reinicia la Pi una vez con  sudo reboot)"
 fi
