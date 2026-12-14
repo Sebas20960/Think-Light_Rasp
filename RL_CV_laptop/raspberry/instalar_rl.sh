@@ -29,11 +29,11 @@ echo "==> Python de YOLO:      $PY"
 echo "==> Python del semáforo: $PY_SEM"
 
 if ! "$PY" -c "import cv2, numpy, yaml, ncnn" 2>/dev/null; then
-    echo "[ERROR] Al python de YOLO le faltan librerías. Activa el entorno de YOLO y:  pip install -r requirements.txt"
+    echo "[ERROR] Al python de YOLO le faltan librerías. Activa el entorno de YOLO y:  mkdir -p ~/tmp && TMPDIR=~/tmp pip install --no-cache-dir -r requirements.txt"
     exit 1
 fi
 if ! "$PY" -c "import lap" 2>/dev/null; then
-    echo "[AVISO] Falta 'lap' (ByteTrack). Funciona igual con scipy o sin él, pero para IDs idénticos:  pip install lap"
+    echo "[AVISO] Falta 'lap' (ByteTrack). Funciona igual con scipy o sin él, pero para IDs idénticos:  mkdir -p ~/tmp && TMPDIR=~/tmp pip install --no-cache-dir lap"
 fi
 if ! "$PY_SEM" -c "import numpy, gpiozero" 2>/dev/null; then
     echo "==> Instalando numpy y gpiozero para el semáforo (apt)..."
