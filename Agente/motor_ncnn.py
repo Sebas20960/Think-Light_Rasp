@@ -24,9 +24,10 @@ import numpy as np
 REG_MAX = 16
 RELLENO = 114          # gris del "letterbox" (el mismo que usa Ultralytics)
 OPENMP_BLOCKTIME = None   # None = el de ncnn (20 ms girando tras cada capa); ver conteo4.py
-BF16 = False              # True = pesos y capas intermedias en bfloat16 (mitad de memoria que mover).
-                          # En la Pi 4 a veces es más rápido y a veces no: mídelo con
-                          # bench_pi.py antes de activarlo (cambia un poco los puntajes).
+BF16 = True               # True = pesos y capas intermedias en bfloat16 (mitad de memoria que mover).
+                          # Medido con bench_pi.py en la Pi 4 del proyecto (14-dic-2026): +12 a +37 %
+                          # de inferencias por segundo y las mismas detecciones en el cuadro de prueba.
+                          # Cambia un poco los puntajes: si los conteos se ven distintos, vuelve a False.
 # [OPT] NMS con OpenCV (C++). Misma regla y mismo orden que la versión numpy (comprobado con los
 # videos de prueba: cajas idénticas). Si tu OpenCV no trae el módulo dnn, se usa numpy solo.
 _NMS_CV = hasattr(cv2, "dnn") and hasattr(cv2.dnn, "NMSBoxes")

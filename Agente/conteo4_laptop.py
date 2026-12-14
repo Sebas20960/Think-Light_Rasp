@@ -35,9 +35,10 @@ LAPTOP_TOKEN = "cambia-esto"         # el mismo token que tiene el programa (pes
 
 # Tope de cuadros de video por segundo POR CÁMARA (el programa puede pedir menos).
 # Cada cuadro es el JPEG original de la cámara (~30-47 KB a 640x360): la Pi solo copia
-# bytes, casi sin CPU. En red local sobra ancho de banda: 4 cám x 10 cuadros/s ≈ 1,5 MB/s.
-# Si el WiFi va justo, baja a 5-6.
-FPS_VIDEO_LAPTOP = 10
+# bytes, casi sin CPU. 4 cám x 10 cuadros/s ≈ 1,5 MB/s: con el WiFi de la Pi eso saturaba la red
+# (medido el 14-dic-2026: "RED AL TOPE" y video con hasta 2,6 s de atraso). 4 cuadros/s ≈ 0,6 MB/s.
+# Por cable Ethernet se puede subir a 10.
+FPS_VIDEO_LAPTOP = 4
 # -----------------------------------------------------------------------------
 
 AQUI = os.path.dirname(os.path.abspath(__file__))

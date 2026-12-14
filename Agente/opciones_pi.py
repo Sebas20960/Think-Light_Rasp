@@ -26,7 +26,8 @@ MAX_CAMARAS = 4
 DEFECTO = {
     "conteo": {
         "laptop": "auto",        # "auto" = la encuentra sola | "IP" o "IP:puerto" | "no" = no enviar
-        "fps_video": 10,         # tope de cuadros de video por segundo y por cámara (1..30)
+        "fps_video": 4,          # tope de cuadros de video por segundo y por cámara (1..30). Con 10
+                                 # el WiFi de la Pi se saturaba (RED AL TOPE, video con 2 s de atraso)
         "pantalla": False,       # ventana con el video en la Pi (solo con el escritorio abierto)
         "camaras": [],           # [] = las de CAMARAS en conteo4.py (las 4 simuladas de la laptop)
     },

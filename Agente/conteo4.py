@@ -174,7 +174,10 @@ MOTOR = "ncnn"             # "ncnn" = YOLO directo con ncnn (motor_ncnn.py): ~1.
                            # Si "ncnn" falla al cargar, se usa Ultralytics solo.
 ENTRADA_RECTANGULAR = True # (motor "ncnn") cuadro 16:9 -> 320x192 en vez de 320x320: ~40 % menos
                            # cálculo. False = cuadrada, idéntico a Ultralytics.
-TRABAJADOR_EXTRA = True    # [OPT] Pi 4: un 4º trabajador de BAJA prioridad en el núcleo que los 3
+TRABAJADOR_EXTRA = False   # [OPT] Medido con bench_pi.py en la Pi 4 del proyecto (14-dic-2026): 4 redes
+                           # rinden entre 1 y 10 % MENOS que 3 (la memoria ya está al tope), así que el
+                           # núcleo 0 queda libre para cámaras, red y semáforo. True = lo de antes:
+                           # un 4º trabajador de BAJA prioridad en el núcleo que los 3
                            # dejan libre (núcleo 0). Leer cámaras y enviar video gastan ~5-10 % de
                            # ese núcleo: el resto lo aprovecha YOLO (estimado +20-30 % inf/s: bench_pi.py). Como tiene la
                            # prioridad mínima (nice 19), cámaras, red y semáforo siempre le ganan.
