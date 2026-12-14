@@ -1,5 +1,5 @@
 == fecha ==
-Mon 14 Dec 12:14:25 -05 2026
+Mon 14 Dec 16:32:53 -05 2026
 == modelo ==
 Raspberry Pi 4 Model B Rev 1.5
 == sistema ==
@@ -9,145 +9,119 @@ NAME="Debian GNU/Linux"
 VERSION_ID="13"
 == memoria ==
                total        used        free      shared  buff/cache   available
-Mem:           3.7Gi       705Mi       2.6Gi        32Mi       533Mi       3.0Gi
+Mem:           3.7Gi       723Mi       2.1Gi        32Mi       1.0Gi       3.0Gi
 Swap:          2.0Gi          0B       2.0Gi
 == temperatura ==
-temp=53.5'C
+temp=55.0'C
 == frenado ==
 throttled=0x0
 == frecuencias ==
 arm_freq=1800
-frequency(48)=1800457088
+frequency(48)=1800404352
 == carpeta y python ==
-/home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente
-/home/gruposemaforo/Desktop/Prueba/venv/bin/python
+/home/gruposemaforo/Desktop/Think-Light/Think-Light_Rasp/Agente
+/home/gruposemaforo/Desktop/Think-Light/Think_Ligth_env/bin/python
 == procesos que más CPU usan ==
 USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
-grupose+    2675  298  7.7 1568364 302468 ?      SNsl 12:10  12:10 /home/gruposemaforo/Desktop/Prueba/venv/bin/python -u /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/conteo4_laptop.py --laptop auto --fps-video 4 --sin-pantalla
-grupose+    2990  250  0.0   9244  3864 pts/0    R+   12:14   0:00 ps aux --sort=-%cpu
-grupose+    2968 10.0  0.0   7064  3276 pts/0    S+   12:14   0:00 bash medir_pi.sh real
-root          62  5.2  0.0      0     0 ?        I<   12:03   0:34 [kworker/u17:0-brcmf_wq/mmc1:0001:1]
-grupose+    2682  2.2  1.6 312976 64904 ?        S<sl 12:10   0:05 /usr/bin/python3 -u /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/semaforo/principal_pi.py --modo tiempo_real --velocidad 1
-root           1  2.1  0.3  25400 14692 ?        Ss   12:03   0:14 /sbin/init splash
-grupose+    2599  1.4  0.7 553440 27696 ?        SNsl 12:09   0:04 /home/gruposemaforo/Desktop/Prueba/venv/bin/python /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/agente.py
-root        2909  0.9  0.0      0     0 ?        I    12:13   0:00 [kworker/0:1-events]
-message+     716  0.7  0.1   9164  5332 ?        Ss   12:03   0:04 /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
-grupose+    1277  0.6  1.6 931896 63532 ?        Sl   12:03   0:04 /usr/bin/wf-panel-pi
-root           9  0.6  0.0      0     0 ?        I    12:03   0:04 [kworker/0:0-pm]
+grupose+    4778  500  0.0   9244  3864 pts/0    R+   16:32   0:00 ps aux --sort=-%cpu
+grupose+    2661  303  8.0 1759860 311676 ?      SNsl 16:00  99:22 /home/gruposemaforo/Desktop/Think-Light/Think_Ligth_env/bin/python -u /home/gruposemaforo/Desktop/Think-Light/Think-Light_Rasp/Agente/conteo4_laptop.py --laptop auto --fps-video 4 --sin-pantalla
+grupose+    4776 50.0  0.1  18292  3952 ?        RN   16:32   0:00 /usr/bin/systemctl show semaforo-rl --no-pager --property=LoadState --property=ActiveState --property=SubState --property=UnitFileState --property=NRestarts --property=ExecMainPID --property=ActiveEnterTimestampMonotonic --property=ExecMainStatus --property=Result
+grupose+    4754  6.2  0.0   7064  3276 pts/0    S+   16:32   0:00 bash medir_pi.sh real
+root          63  4.9  0.0      0     0 ?        D<   15:18   3:41 [kworker/u17:0+brcmf_wq/mmc1:0001:1]
+root        4214  2.4  0.0      0     0 ?        I    16:24   0:12 [kworker/0:1-events]
+grupose+    2594  1.3  0.7 553432 27848 ?        SNsl 15:55   0:31 /home/gruposemaforo/Desktop/Think-Light/Think_Ligth_env/bin/python /home/gruposemaforo/Desktop/Think-Light/Think-Light_Rasp/Agente/agente.py
+grupose+    2668  1.0  1.6 312992 64940 ?        S<sl 16:00   0:20 /usr/bin/python3 -u /home/gruposemaforo/Desktop/Think-Light/Think-Light_Rasp/Agente/semaforo/principal_pi.py --modo tiempo_real --velocidad 1
+root        1942  0.8  0.0      0     0 ?        I    15:52   0:20 [kworker/0:3-events]
+grupose+    1263  0.5  1.5 745536 60008 ?        Sl   15:18   0:23 pcmanfm --desktop
+root           1  0.4  0.3  25404 14696 ?        Ss   15:18   0:20 /sbin/init splash
 == carga (top) ==
-top - 12:14:25 up 10 min,  2 users,  load average: 3.89, 2.38, 1.05
-Tasks: 196 total,   1 running, 195 sleeping,   0 stopped,   0 zombie
-%Cpu(s):  0.0 us, 10.3 sy, 72.4 ni, 13.8 id,  0.0 wa,  0.0 hi,  3.4 si,  0.0 st 
-MiB Mem :   3789.8 total,   2651.4 free,    706.7 used,    534.0 buff/cache     
-MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   3083.0 avail Mem 
+top - 16:32:54 up  1:14,  2 users,  load average: 4.33, 4.06, 3.55
+Tasks: 191 total,   1 running, 190 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  3.3 us, 10.0 sy, 71.7 ni, 15.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   3789.8 total,   2133.5 free,    725.1 used,   1039.5 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   3064.7 avail Mem 
 
     PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
-   2675 grupose+  25   5 1568364 302468  47132 S 276.9   7.8  12:11.43 python
-   2992 grupose+  20   0   10180   4800   2796 R  15.4   0.1   0:00.05 top
-     62 root       0 -20       0      0      0 D   7.7   0.0   0:34.37 kworker+
-   2682 grupose+  10 -10  312976  64904  16172 S   7.7   1.7   0:05.63 python3
-      1 root      20   0   25400  14692  10420 S   0.0   0.4   0:14.24 systemd
-      2 root      20   0       0      0      0 S   0.0   0.0   0:00.00 kthreadd
+   2661 grupose+  25   5 1759860 311676  46068 S 242.9   8.0  99:23.48 python
+     63 root       0 -20       0      0      0 I   7.1   0.0   3:41.56 kworker+
+   4214 root      20   0       0      0      0 I   7.1   0.0   0:12.11 kworker+
+      1 root      20   0   25404  14696  10436 S   0.0   0.4   0:20.33 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
       3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
       4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
 == conteo4-rl (últimos 5 min) ==
-Dec 14 12:10:20 semaforoberry systemd[1]: Started conteo4-rl.service - Conteo YOLO + enlace con el semaforo RL (RL_CV_laptop_automatica).
-Dec 14 12:10:20 semaforoberry conteo[2675]: [LANZAR] conteo: /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/conteo4_laptop.py --laptop auto --fps-video 4 --sin-pantalla
-Dec 14 12:10:21 semaforoberry conteo[2675]: [LAPTOP] Destino: automático (busco la laptop en la red, UDP 37020) | video máx. 4 cuadros/s por cámara
-Dec 14 12:10:22 semaforoberry conteo[2675]: [RED] Laptop encontrada: 10.156.231.170 (LAPTOP-KR1J2HDB), recibe en el puerto 8000
-Dec 14 12:10:22 semaforoberry conteo[2675]: [PI] aarch64, Python 64 bits, 4 núcleos | CPU máx. 1800 MHz (ondemand) | RAM libre 3276 de 3789 MB | escritorio: labwc | energía/temperatura OK
-Dec 14 12:10:22 semaforoberry conteo[2675]: [PI][AVISO] el escritorio gráfico está abierto aunque esto corre sin pantalla: gasta RAM y CPU. Arranca en consola: sudo raspi-config -> System Options -> Boot / Auto Login -> Console Autologin (y reinicia)
-Dec 14 12:10:22 semaforoberry conteo[2675]: [MODELO] modelo_5clases_ncnn_model | imgsz=320
-Dec 14 12:10:22 semaforoberry conteo[2675]: [MODELO] Motor NCNN directo, 1 hilo(s) por red, entrada rectangular (16:9 -> 320x192)
-Dec 14 12:10:24 semaforoberry conteo[2675]: [MODELO] Calentamiento listo (1.4 s)
-Dec 14 12:10:24 semaforoberry conteo[2675]: [MODELO] ByteTrack propio en numpy (asignación: lap)
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Cam1 -> http://auto:8080/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Cam2 -> http://auto:8081/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Cam3 -> http://auto:8082/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Cam4 -> http://auto:8083/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [RL ] orden del estado: ['Cam1', 'Cam2', 'Cam3', 'Cam4']
-Dec 14 12:10:24 semaforoberry conteo[2675]: [RL] AVISO: sin zona para ['Cam1', 'Cam2', 'Cam3', 'Cam4']: se cuenta TODO el cuadro. Define los 60 m antes de la línea de parada con definir_zonas.py.
-Dec 14 12:10:24 semaforoberry conteo[2675]: [RL] Esperando al semáforo en 127.0.0.1:5050 | N=Cam1, S=Cam2, E=Cam3, O=Cam4 | clases ['carro', 'bus', 'pesado', 'especial'] | retraso 2 s | interfaz sí
-Dec 14 12:10:24 semaforoberry conteo[2675]: [INFO] Corriendo SIN pantalla. Ctrl+C para detener.
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Conectada (MJPEG): http://10.156.231.170:8081/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Conectada (MJPEG): http://10.156.231.170:8083/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Conectada (MJPEG): http://10.156.231.170:8082/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [CAMARA] Conectada (MJPEG): http://10.156.231.170:8080/video
-Dec 14 12:10:24 semaforoberry conteo[2675]: [LAPTOP] Conectado a ws://10.156.231.170:8000/ws/pi
-Dec 14 12:10:24 semaforoberry conteo[2675]: [LAPTOP] Alguien está viendo el video (1) -> 4 cuadros/s por cámara
-Dec 14 12:10:25 semaforoberry conteo[2675]: [MODELO] 3 trabajadores en paralelo (red NCNN de 1 hilo cada uno; toman la siguiente cámara libre)
-Dec 14 12:10:25 semaforoberry conteo[2675]: [MODELO] Trabajador 1: núcleo 1
-Dec 14 12:10:25 semaforoberry conteo[2675]: [MODELO] Trabajador 2: núcleo 2
-Dec 14 12:10:25 semaforoberry conteo[2675]: [MODELO] Trabajador 3: núcleo 3
-Dec 14 12:10:27 semaforoberry conteo[2675]: [RL] Semáforo conectado desde 127.0.0.1 (modelo 81a212d5c284a704). Primer conteo {'N': 5, 'S': 5, 'E': 6, 'O': 19}
-Dec 14 12:10:34 semaforoberry conteo[2675]: [LAPTOP] video: 15.8 cuadros/s (3.9 por cámara), 616 KB/s (4.8 Mbps), 39.0 KB/cuadro | det 16.3/s | CPU del hilo 4.1% | demora 217 ms, ventana 1465 KB | RED AL TOPE (se saltan cuadros: baja FPS_VIDEO de este destino)
-Dec 14 12:10:35 semaforoberry conteo[2675]: [ESTADO] YOLO 17.7 inf/s | Cam1:5(4.4fps) | Cam2:6(4.4fps) | Cam3:9(4.5fps) | Cam4:23(4.6fps) | total 43 | CPU 48°C
-Dec 14 12:10:44 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 613 KB/s (4.8 Mbps), 38.3 KB/cuadro | det 17.8/s | CPU del hilo 4.7% | demora 100 ms, ventana 1465 KB
-Dec 14 12:10:45 semaforoberry conteo[2675]: [ESTADO] YOLO 17.5 inf/s | Cam1:8(4.6fps) | Cam2:6(4.4fps) | Cam3:5(4.5fps) | Cam4:19(4.6fps) | total 38 | CPU 51°C
-Dec 14 12:10:54 semaforoberry conteo[2675]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 628 KB/s (4.9 Mbps), 39.1 KB/cuadro | det 17.8/s | CPU del hilo 4.6% | demora 121 ms, ventana 1465 KB
-Dec 14 12:10:55 semaforoberry conteo[2675]: [ESTADO] YOLO 17.6 inf/s | Cam1:10(4.4fps) | Cam2:8(4.4fps) | Cam3:12(4.4fps) | Cam4:20(4.4fps) | total 50 | CPU 51°C
-Dec 14 12:11:04 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 653 KB/s (5.1 Mbps), 40.8 KB/cuadro | det 17.5/s | CPU del hilo 4.4% | demora 146 ms, ventana 1465 KB
-Dec 14 12:11:05 semaforoberry conteo[2675]: [ESTADO] YOLO 17.2 inf/s | Cam1:18(4.4fps) | Cam2:2(4.3fps) | Cam3:13(4.4fps) | Cam4:23(4.4fps) | total 56 | CPU 52°C
-Dec 14 12:11:14 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 647 KB/s (5.1 Mbps), 40.5 KB/cuadro | det 17.4/s | CPU del hilo 4.8% | demora 152 ms, ventana 1465 KB
-Dec 14 12:11:15 semaforoberry conteo[2675]: [ESTADO] YOLO 17.5 inf/s | Cam1:5(4.4fps) | Cam2:6(4.4fps) | Cam3:16(4.6fps) | Cam4:22(4.4fps) | total 49 | CPU 52°C
-Dec 14 12:11:24 semaforoberry conteo[2675]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 646 KB/s (5.0 Mbps), 40.2 KB/cuadro | det 17.7/s | CPU del hilo 4.6% | demora 132 ms, ventana 1465 KB
-Dec 14 12:11:25 semaforoberry conteo[2675]: [ESTADO] YOLO 17.5 inf/s | Cam1:5(4.4fps) | Cam2:7(4.3fps) | Cam3:11(4.5fps) | Cam4:24(4.4fps) | total 47 | CPU 54°C
-Dec 14 12:11:34 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 646 KB/s (5.0 Mbps), 40.5 KB/cuadro | det 17.5/s | CPU del hilo 4.7% | demora 120 ms, ventana 1465 KB
-Dec 14 12:11:35 semaforoberry conteo[2675]: [ESTADO] YOLO 17.0 inf/s | Cam1:8(4.5fps) | Cam2:6(4.5fps) | Cam3:12(4.4fps) | Cam4:24(4.5fps) | total 50 | CPU 53°C
-Dec 14 12:11:44 semaforoberry conteo[2675]: [LAPTOP] video: 15.2 cuadros/s (3.8 por cámara), 595 KB/s (4.6 Mbps), 39.2 KB/cuadro | det 17.7/s | CPU del hilo 3.8% | demora 175 ms, ventana 1465 KB | RED AL TOPE (se saltan cuadros: baja FPS_VIDEO de este destino)
-Dec 14 12:11:45 semaforoberry conteo[2675]: [ESTADO] YOLO 17.6 inf/s | Cam1:10(4.5fps) | Cam2:7(4.3fps) | Cam3:8(4.5fps) | Cam4:15(4.5fps) | total 40 | CPU 54°C
-Dec 14 12:11:55 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 648 KB/s (5.1 Mbps), 40.5 KB/cuadro | det 17.5/s | CPU del hilo 4.0% | demora 198 ms, ventana 1465 KB
-Dec 14 12:11:55 semaforoberry conteo[2675]: [ESTADO] YOLO 17.6 inf/s | Cam1:15(4.5fps) | Cam2:9(4.3fps) | Cam3:4(4.4fps) | Cam4:26(4.4fps) | total 54 | CPU 53°C
-Dec 14 12:12:05 semaforoberry conteo[2675]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 656 KB/s (5.1 Mbps), 40.7 KB/cuadro | det 17.5/s | CPU del hilo 4.7% | demora 122 ms, ventana 1465 KB
-Dec 14 12:12:05 semaforoberry conteo[2675]: [ESTADO] YOLO 17.7 inf/s | Cam1:5(4.7fps) | Cam2:4(4.4fps) | Cam3:4(4.4fps) | Cam4:16(4.3fps) | total 29 | CPU 54°C
-Dec 14 12:12:11 semaforoberry conteo[2675]: [LAPTOP] Nadie está viendo el video (0)
-Dec 14 12:12:12 semaforoberry conteo[2675]: [LAPTOP] Alguien está viendo el video (1) -> 4 cuadros/s por cámara
-Dec 14 12:12:15 semaforoberry conteo[2675]: [LAPTOP] video: 14.9 cuadros/s (3.7 por cámara), 588 KB/s (4.6 Mbps), 39.5 KB/cuadro | det 16.4/s | CPU del hilo 4.2% | demora 142 ms, ventana 1465 KB
-Dec 14 12:12:15 semaforoberry conteo[2675]: [ESTADO] YOLO 18.1 inf/s | Cam1:6(4.4fps) | Cam2:5(4.4fps) | Cam3:6(4.4fps) | Cam4:21(4.5fps) | total 38 | CPU 54°C
-Dec 14 12:12:25 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 613 KB/s (4.8 Mbps), 38.4 KB/cuadro | det 17.7/s | CPU del hilo 4.1% | demora 117 ms, ventana 1465 KB
-Dec 14 12:12:25 semaforoberry conteo[2675]: [ESTADO] YOLO 17.6 inf/s | Cam1:9(4.5fps) | Cam2:6(4.5fps) | Cam3:4(4.5fps) | Cam4:24(4.4fps) | total 43 | CPU 53°C
-Dec 14 12:12:35 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 627 KB/s (4.9 Mbps), 39.2 KB/cuadro | det 17.7/s | CPU del hilo 4.3% | demora 111 ms, ventana 1465 KB
-Dec 14 12:12:35 semaforoberry conteo[2675]: [ESTADO] YOLO 17.1 inf/s | Cam1:12(4.5fps) | Cam2:8(4.5fps) | Cam3:8(4.4fps) | Cam4:22(4.5fps) | total 50 | CPU 54°C
-Dec 14 12:12:45 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 643 KB/s (5.0 Mbps), 40.3 KB/cuadro | det 17.5/s | CPU del hilo 4.6% | demora 131 ms, ventana 1465 KB
-Dec 14 12:12:45 semaforoberry conteo[2675]: [ESTADO] YOLO 17.5 inf/s | Cam1:12(4.4fps) | Cam2:1(4.5fps) | Cam3:14(4.4fps) | Cam4:21(4.3fps) | total 48 | CPU 54°C
-Dec 14 12:12:55 semaforoberry conteo[2675]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 648 KB/s (5.1 Mbps), 40.3 KB/cuadro | det 17.6/s | CPU del hilo 4.5% | demora 128 ms, ventana 1465 KB
-Dec 14 12:12:55 semaforoberry conteo[2675]: [ESTADO] YOLO 17.1 inf/s | Cam1:5(4.5fps) | Cam2:5(4.4fps) | Cam3:9(4.5fps) | Cam4:21(4.4fps) | total 40 | CPU 55°C
-Dec 14 12:13:05 semaforoberry conteo[2675]: [LAPTOP] video: 16.2 cuadros/s (4.0 por cámara), 643 KB/s (5.0 Mbps), 39.8 KB/cuadro | det 17.5/s | CPU del hilo 4.4% | demora 102 ms, ventana 1465 KB
-Dec 14 12:13:05 semaforoberry conteo[2675]: [ESTADO] YOLO 17.8 inf/s | Cam1:6(4.4fps) | Cam2:7(4.3fps) | Cam3:15(4.5fps) | Cam4:20(4.4fps) | total 48 | CPU 55°C
-Dec 14 12:13:15 semaforoberry conteo[2675]: [LAPTOP] video: 15.6 cuadros/s (3.9 por cámara), 629 KB/s (4.9 Mbps), 40.4 KB/cuadro | det 16.9/s | CPU del hilo 4.0% | demora 117 ms, ventana 1465 KB
-Dec 14 12:13:15 semaforoberry conteo[2675]: [ESTADO] YOLO 17.7 inf/s | Cam1:10(3.9fps) | Cam2:6(4.7fps) | Cam3:11(3.9fps) | Cam4:20(3.8fps) | total 47 | CPU 55°C
-Dec 14 12:13:25 semaforoberry conteo[2675]: [LAPTOP] video: 15.7 cuadros/s (3.9 por cámara), 622 KB/s (4.9 Mbps), 39.7 KB/cuadro | det 17.5/s | CPU del hilo 4.4% | demora 131 ms, ventana 1465 KB | RED AL TOPE (se saltan cuadros: baja FPS_VIDEO de este destino)
-Dec 14 12:13:25 semaforoberry conteo[2675]: [ESTADO] YOLO 17.6 inf/s | Cam1:16(4.3fps) | Cam2:7(4.4fps) | Cam3:16(4.5fps) | Cam4:25(4.4fps) | total 64 | CPU 55°C
-Dec 14 12:13:35 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 656 KB/s (5.1 Mbps), 41.0 KB/cuadro | det 17.3/s | CPU del hilo 4.3% | demora 176 ms, ventana 1465 KB
-Dec 14 12:13:35 semaforoberry conteo[2675]: [ESTADO] YOLO 17.4 inf/s | Cam1:11(4.5fps) | Cam2:8(4.3fps) | Cam3:13(4.5fps) | Cam4:21(4.4fps) | total 53 | CPU 56°C
-Dec 14 12:13:45 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 664 KB/s (5.2 Mbps), 41.4 KB/cuadro | det 17.3/s | CPU del hilo 4.5% | demora 167 ms, ventana 1465 KB
-Dec 14 12:13:45 semaforoberry conteo[2675]: [ESTADO] YOLO 17.4 inf/s | Cam1:5(4.3fps) | Cam2:4(4.3fps) | Cam3:14(4.5fps) | Cam4:19(4.4fps) | total 42 | CPU 55°C
-Dec 14 12:13:55 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 643 KB/s (5.0 Mbps), 40.2 KB/cuadro | det 17.5/s | CPU del hilo 4.6% | demora 164 ms, ventana 1465 KB
-Dec 14 12:13:55 semaforoberry conteo[2675]: [ESTADO] YOLO 17.1 inf/s | Cam1:8(4.5fps) | Cam2:7(4.4fps) | Cam3:16(4.4fps) | Cam4:22(4.4fps) | total 53 | CPU 55°C
-Dec 14 12:14:05 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 624 KB/s (4.9 Mbps), 39.0 KB/cuadro | det 17.3/s | CPU del hilo 4.1% | demora 137 ms, ventana 1465 KB
-Dec 14 12:14:05 semaforoberry conteo[2675]: [ESTADO] YOLO 16.8 inf/s | Cam1:9(4.3fps) | Cam2:6(4.3fps) | Cam3:8(4.4fps) | Cam4:24(4.4fps) | total 47 | CPU 55°C
-Dec 14 12:14:15 semaforoberry conteo[2675]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 632 KB/s (4.9 Mbps), 39.5 KB/cuadro | det 17.2/s | CPU del hilo 4.4% | demora 156 ms, ventana 1465 KB
-Dec 14 12:14:15 semaforoberry conteo[2675]: [ESTADO] YOLO 16.6 inf/s | Cam1:17(4.4fps) | Cam2:11(4.4fps) | Cam3:6(4.3fps) | Cam4:22(4.3fps) | total 56 | CPU 56°C
-Dec 14 12:14:25 semaforoberry conteo[2675]: [LAPTOP] video: 14.2 cuadros/s (3.5 por cámara), 560 KB/s (4.4 Mbps), 39.5 KB/cuadro | det 17.3/s | CPU del hilo 4.2% | demora 282 ms, ventana 151 KB | RED AL TOPE (se saltan cuadros: baja FPS_VIDEO de este destino)
-Dec 14 12:14:25 semaforoberry conteo[2675]: [ESTADO] YOLO 17.0 inf/s | Cam1:5(4.2fps) | Cam2:5(4.2fps) | Cam3:6(4.3fps) | Cam4:21(4.2fps) | total 37 | CPU 55°C
+Dec 14 16:28:05 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 645 KB/s (5.0 Mbps), 40.3 KB/cuadro | det 17.4/s | CPU del hilo 5.6% | demora 11 ms, ventana 1465 KB
+Dec 14 16:28:06 semaforoberry conteo[2661]: [ESTADO] YOLO 17.4 inf/s | Cam1:5(4.5fps) | Cam2:7(4.3fps) | Cam3:13(4.5fps) | Cam4:22(4.5fps) | total 47 | CPU 55°C
+Dec 14 16:28:15 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 633 KB/s (4.9 Mbps), 39.6 KB/cuadro | det 17.6/s | CPU del hilo 5.2% | demora 12 ms, ventana 1465 KB
+Dec 14 16:28:16 semaforoberry conteo[2661]: [ESTADO] YOLO 17.2 inf/s | Cam1:5(4.4fps) | Cam2:8(4.5fps) | Cam3:10(4.3fps) | Cam4:28(4.4fps) | total 51 | CPU 56°C
+Dec 14 16:28:25 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 652 KB/s (5.1 Mbps), 40.6 KB/cuadro | det 17.6/s | CPU del hilo 5.3% | demora 14 ms, ventana 1465 KB
+Dec 14 16:28:26 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:9(4.5fps) | Cam2:7(4.4fps) | Cam3:12(4.4fps) | Cam4:24(4.5fps) | total 52 | CPU 55°C
+Dec 14 16:28:35 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 652 KB/s (5.1 Mbps), 40.8 KB/cuadro | det 17.4/s | CPU del hilo 5.8% | demora 12 ms, ventana 1465 KB
+Dec 14 16:28:36 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:12(4.5fps) | Cam2:9(4.4fps) | Cam3:10(4.3fps) | Cam4:23(4.5fps) | total 54 | CPU 56°C
+Dec 14 16:28:45 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 655 KB/s (5.1 Mbps), 41.0 KB/cuadro | det 17.5/s | CPU del hilo 5.6% | demora 11 ms, ventana 1465 KB
+Dec 14 16:28:46 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:12(4.3fps) | Cam2:6(4.4fps) | Cam3:14(4.4fps) | Cam4:24(4.3fps) | total 56 | CPU 56°C
+Dec 14 16:28:55 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 636 KB/s (5.0 Mbps), 39.5 KB/cuadro | det 17.5/s | CPU del hilo 5.1% | demora 12 ms, ventana 1465 KB
+Dec 14 16:28:57 semaforoberry conteo[2661]: [ESTADO] YOLO 17.1 inf/s | Cam1:5(4.6fps) | Cam2:5(4.5fps) | Cam3:15(4.4fps) | Cam4:18(4.4fps) | total 43 | CPU 55°C
+Dec 14 16:29:05 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 641 KB/s (5.0 Mbps), 40.1 KB/cuadro | det 17.5/s | CPU del hilo 5.2% | demora 12 ms, ventana 1465 KB
+Dec 14 16:29:07 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:7(4.5fps) | Cam2:8(4.4fps) | Cam3:13(4.5fps) | Cam4:20(4.5fps) | total 48 | CPU 56°C
+Dec 14 16:29:15 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 648 KB/s (5.1 Mbps), 40.5 KB/cuadro | det 17.7/s | CPU del hilo 5.1% | demora 12 ms, ventana 1465 KB
+Dec 14 16:29:17 semaforoberry conteo[2661]: [ESTADO] YOLO 17.1 inf/s | Cam1:10(4.4fps) | Cam2:4(4.4fps) | Cam3:15(4.3fps) | Cam4:15(4.3fps) | total 44 | CPU 55°C
+Dec 14 16:29:25 semaforoberry conteo[2661]: [LAPTOP] video: 15.9 cuadros/s (4.0 por cámara), 631 KB/s (4.9 Mbps), 39.6 KB/cuadro | det 17.5/s | CPU del hilo 5.2% | demora 12 ms, ventana 1465 KB
+Dec 14 16:29:27 semaforoberry conteo[2661]: [ESTADO] YOLO 18.0 inf/s | Cam1:16(4.3fps) | Cam2:5(4.5fps) | Cam3:8(4.4fps) | Cam4:23(4.3fps) | total 52 | CPU 55°C
+Dec 14 16:29:35 semaforoberry conteo[2661]: [LAPTOP] video: 15.9 cuadros/s (4.0 por cámara), 630 KB/s (4.9 Mbps), 39.6 KB/cuadro | det 17.5/s | CPU del hilo 5.4% | demora 12 ms, ventana 1465 KB
+Dec 14 16:29:37 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:11(4.5fps) | Cam2:7(4.5fps) | Cam3:5(4.4fps) | Cam4:26(4.4fps) | total 49 | CPU 55°C
+Dec 14 16:29:45 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 635 KB/s (5.0 Mbps), 39.6 KB/cuadro | det 17.6/s | CPU del hilo 5.5% | demora 11 ms, ventana 1465 KB
+Dec 14 16:29:47 semaforoberry conteo[2661]: [ESTADO] YOLO 17.7 inf/s | Cam1:5(4.5fps) | Cam2:9(4.4fps) | Cam3:8(4.5fps) | Cam4:20(4.4fps) | total 42 | CPU 56°C
+Dec 14 16:29:55 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 629 KB/s (4.9 Mbps), 39.3 KB/cuadro | det 17.6/s | CPU del hilo 5.2% | demora 11 ms, ventana 1465 KB
+Dec 14 16:29:57 semaforoberry conteo[2661]: [ESTADO] YOLO 17.4 inf/s | Cam1:8(4.4fps) | Cam2:8(4.4fps) | Cam3:7(4.4fps) | Cam4:25(4.5fps) | total 48 | CPU 55°C
+Dec 14 16:30:05 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 647 KB/s (5.1 Mbps), 40.3 KB/cuadro | det 17.7/s | CPU del hilo 5.2% | demora 12 ms, ventana 1465 KB
+Dec 14 16:30:07 semaforoberry conteo[2661]: [ESTADO] YOLO 17.7 inf/s | Cam1:9(4.4fps) | Cam2:8(4.5fps) | Cam3:9(4.4fps) | Cam4:22(4.5fps) | total 48 | CPU 56°C
+Dec 14 16:30:15 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 649 KB/s (5.1 Mbps), 40.6 KB/cuadro | det 17.4/s | CPU del hilo 5.1% | demora 11 ms, ventana 1465 KB
+Dec 14 16:30:17 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:17(4.4fps) | Cam2:4(4.4fps) | Cam3:4(4.4fps) | Cam4:25(4.4fps) | total 50 | CPU 56°C
+Dec 14 16:30:25 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 645 KB/s (5.0 Mbps), 40.3 KB/cuadro | det 17.5/s | CPU del hilo 5.3% | demora 11 ms, ventana 1465 KB
+Dec 14 16:30:27 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:6(4.6fps) | Cam2:5(4.3fps) | Cam3:9(4.4fps) | Cam4:21(4.4fps) | total 41 | CPU 55°C
+Dec 14 16:30:35 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 621 KB/s (4.8 Mbps), 38.6 KB/cuadro | det 17.7/s | CPU del hilo 5.2% | demora 12 ms, ventana 1465 KB
+Dec 14 16:30:37 semaforoberry conteo[2661]: [ESTADO] YOLO 17.1 inf/s | Cam1:4(4.7fps) | Cam2:5(4.3fps) | Cam3:6(4.5fps) | Cam4:16(4.5fps) | total 31 | CPU 55°C
+Dec 14 16:30:45 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 633 KB/s (4.9 Mbps), 39.6 KB/cuadro | det 17.7/s | CPU del hilo 5.6% | demora 11 ms, ventana 1465 KB
+Dec 14 16:30:47 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:11(4.5fps) | Cam2:7(4.5fps) | Cam3:4(4.6fps) | Cam4:24(4.3fps) | total 46 | CPU 55°C
+Dec 14 16:30:55 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 633 KB/s (4.9 Mbps), 39.6 KB/cuadro | det 17.6/s | CPU del hilo 5.3% | demora 11 ms, ventana 1465 KB
+Dec 14 16:30:57 semaforoberry conteo[2661]: [ESTADO] YOLO 17.5 inf/s | Cam1:10(4.6fps) | Cam2:5(4.5fps) | Cam3:8(4.4fps) | Cam4:20(4.4fps) | total 43 | CPU 55°C
+Dec 14 16:31:05 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 636 KB/s (5.0 Mbps), 39.6 KB/cuadro | det 17.7/s | CPU del hilo 5.4% | demora 11 ms, ventana 1465 KB
+Dec 14 16:31:07 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:15(4.5fps) | Cam2:4(4.4fps) | Cam3:5(4.6fps) | Cam4:23(4.6fps) | total 47 | CPU 55°C
+Dec 14 16:31:15 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 623 KB/s (4.9 Mbps), 38.9 KB/cuadro | det 17.6/s | CPU del hilo 5.4% | demora 12 ms, ventana 1465 KB
+Dec 14 16:31:17 semaforoberry conteo[2661]: [ESTADO] YOLO 17.7 inf/s | Cam1:5(4.5fps) | Cam2:8(4.4fps) | Cam3:10(4.3fps) | Cam4:25(4.5fps) | total 48 | CPU 55°C
+Dec 14 16:31:25 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 639 KB/s (5.0 Mbps), 40.0 KB/cuadro | det 17.5/s | CPU del hilo 5.5% | demora 12 ms, ventana 1465 KB
+Dec 14 16:31:27 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:6(4.4fps) | Cam2:8(4.5fps) | Cam3:13(4.5fps) | Cam4:21(4.5fps) | total 48 | CPU 56°C
+Dec 14 16:31:35 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 635 KB/s (5.0 Mbps), 39.7 KB/cuadro | det 17.5/s | CPU del hilo 5.6% | demora 12 ms, ventana 1465 KB
+Dec 14 16:31:37 semaforoberry conteo[2661]: [ESTADO] YOLO 17.6 inf/s | Cam1:9(4.3fps) | Cam2:9(4.3fps) | Cam3:19(4.5fps) | Cam4:22(4.4fps) | total 59 | CPU 55°C
+Dec 14 16:31:45 semaforoberry conteo[2661]: [LAPTOP] video: 15.8 cuadros/s (4.0 por cámara), 653 KB/s (5.1 Mbps), 41.2 KB/cuadro | det 17.3/s | CPU del hilo 5.3% | demora 12 ms, ventana 1465 KB
+Dec 14 16:31:47 semaforoberry conteo[2661]: [ESTADO] YOLO 17.2 inf/s | Cam1:12(4.4fps) | Cam2:8(4.3fps) | Cam3:12(4.4fps) | Cam4:25(4.4fps) | total 57 | CPU 55°C
+Dec 14 16:31:55 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 662 KB/s (5.2 Mbps), 41.4 KB/cuadro | det 17.0/s | CPU del hilo 5.1% | demora 13 ms, ventana 1465 KB
+Dec 14 16:31:57 semaforoberry conteo[2661]: [ESTADO] YOLO 17.1 inf/s | Cam1:11(4.2fps) | Cam2:8(4.4fps) | Cam3:13(4.3fps) | Cam4:21(4.4fps) | total 53 | CPU 56°C
+Dec 14 16:32:05 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 649 KB/s (5.1 Mbps), 40.4 KB/cuadro | det 17.4/s | CPU del hilo 5.3% | demora 12 ms, ventana 1465 KB
+Dec 14 16:32:07 semaforoberry conteo[2661]: [ESTADO] YOLO 17.5 inf/s | Cam1:7(4.4fps) | Cam2:5(4.4fps) | Cam3:5(4.4fps) | Cam4:20(4.6fps) | total 37 | CPU 56°C
+Dec 14 16:32:15 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 621 KB/s (4.8 Mbps), 38.8 KB/cuadro | det 17.3/s | CPU del hilo 5.2% | demora 13 ms, ventana 1465 KB
+Dec 14 16:32:17 semaforoberry conteo[2661]: [ESTADO] YOLO 17.7 inf/s | Cam1:6(4.5fps) | Cam2:5(4.3fps) | Cam3:4(4.3fps) | Cam4:21(4.3fps) | total 36 | CPU 56°C
+Dec 14 16:32:25 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 637 KB/s (5.0 Mbps), 39.6 KB/cuadro | det 17.4/s | CPU del hilo 5.5% | demora 14 ms, ventana 1465 KB
+Dec 14 16:32:27 semaforoberry conteo[2661]: [ESTADO] YOLO 17.5 inf/s | Cam1:11(4.3fps) | Cam2:7(4.3fps) | Cam3:5(4.5fps) | Cam4:22(4.5fps) | total 45 | CPU 56°C
+Dec 14 16:32:35 semaforoberry conteo[2661]: [LAPTOP] video: 16.1 cuadros/s (4.0 por cámara), 637 KB/s (5.0 Mbps), 39.7 KB/cuadro | det 17.5/s | CPU del hilo 5.3% | demora 12 ms, ventana 1465 KB
+Dec 14 16:32:37 semaforoberry conteo[2661]: [ESTADO] YOLO 16.6 inf/s | Cam1:15(4.5fps) | Cam2:4(4.3fps) | Cam3:8(4.3fps) | Cam4:18(4.4fps) | total 45 | CPU 56°C
+Dec 14 16:32:45 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 639 KB/s (5.0 Mbps), 39.9 KB/cuadro | det 17.4/s | CPU del hilo 5.3% | demora 12 ms, ventana 1465 KB
+Dec 14 16:32:47 semaforoberry conteo[2661]: [ESTADO] YOLO 17.4 inf/s | Cam1:12(4.4fps) | Cam2:4(4.3fps) | Cam3:6(4.5fps) | Cam4:22(4.5fps) | total 44 | CPU 55°C
+Dec 14 16:32:55 semaforoberry conteo[2661]: [LAPTOP] video: 16.0 cuadros/s (4.0 por cámara), 622 KB/s (4.9 Mbps), 38.9 KB/cuadro | det 17.3/s | CPU del hilo 5.2% | demora 13 ms, ventana 1465 KB
+Dec 14 16:32:57 semaforoberry conteo[2661]: [ESTADO] YOLO 16.6 inf/s | Cam1:5(4.4fps) | Cam2:6(4.5fps) | Cam3:6(4.4fps) | Cam4:25(4.4fps) | total 42 | CPU 56°C
 == semaforo-rl (últimos 5 min) ==
-Dec 14 12:10:20 semaforoberry systemd[1]: Started semaforo-rl.service - Semaforo con RL (principal_pi.py) - conteos de YOLO por 127.0.0.1:5050.
-Dec 14 12:10:20 semaforoberry semaforo[2682]: [LANZAR] semaforo: /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/semaforo/principal_pi.py --modo tiempo_real --velocidad 1
-Dec 14 12:10:24 semaforoberry semaforo[2682]: AVISO: gpio.O.R = GPIO5 tiene pull-up interno al arrancar (hoja de datos BCM2711): el LED puede encenderse débilmente hasta que arranca el programa. Usa una resistencia de base a GND de 4,7 kΩ o menos, o un pin del 9 al 27
-Dec 14 12:10:24 semaforoberry semaforo[2682]: AVISO: gpio.O.A = GPIO6 tiene pull-up interno al arrancar (hoja de datos BCM2711): el LED puede encenderse débilmente hasta que arranca el programa. Usa una resistencia de base a GND de 4,7 kΩ o menos, o un pin del 9 al 27
-Dec 14 12:10:24 semaforoberry semaforo[2682]: Modelo: /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/semaforo/modelo.npz (archivo 81a212d5c284a704) | huella d108674194be2c03 | Δ 10 s | rojo máximo 90 s | conteos cada 5 s | L = 60 m
-Dec 14 12:10:24 semaforoberry semaforo[2682]: Pines: GPIO real (gpiozero; LED encendido con el pin en alto) | N: R17 A27 V22 | S: R16 A20 V21 | E: R23 A24 V25 | O: R5 A6 V13
-Dec 14 12:10:24 semaforoberry semaforo[2682]: Modo tiempo_real, velocidad 1 | fuente 127.0.0.1:5050 | respaldo N+S 30 s -> E+O 30 s tras 15 s sin conteos | registro /home/gruposemaforo/Desktop/Prueba/Think-Light_git/Agente/semaforo/registros/pi_20261214-121024.csv
-Dec 14 12:10:24 semaforoberry semaforo[2682]: Esperando a la fuente (hasta 60 s)... Ctrl+C para detener.
-Dec 14 12:10:27 semaforoberry semaforo[2682]: t=     0 s | fuente conectada en 127.0.0.1:5050 (cámaras): YOLO 4 cámaras (conteo4)
-Dec 14 12:10:27 semaforoberry semaforo[2682]: t=     0 s | AVISO: la fuente no envía huella: no se comprobó que use la misma configuración (alcance L, intervalo entre conteos)
-Dec 14 12:11:02 semaforoberry semaforo[2682]: t=    35 s | agente      | verde N+S hace 30 s | estado: N 12 S 8 E 14 O 19 (frame de hace 0 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -292.13  E+O -277.63*  N -308.32  S -304.97  E -280.67  O -309.30
-Dec 14 12:11:27 semaforoberry semaforo[2682]: t=    60 s | agente      | verde E+O hace 20 s | estado: N 4 S 6 E 14 O 17 (frame de hace 0 s) | CAMBIA a E (5 s de cambio + 15 s de verde mínimo) | Q N+S -303.76  E+O -302.56  N -309.58  S -317.60  E -284.23*  O -311.78
-Dec 14 12:11:47 semaforoberry semaforo[2682]: t=    80 s | agente      | verde E hace 15 s | estado: N 11 S 7 E 7 O 11 (frame de hace 0 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -267.16  E+O -247.13*  N -274.29  S -266.75  E -255.98  O -274.99
-Dec 14 12:12:12 semaforoberry semaforo[2682]: t=   105 s | agente      | verde E+O hace 20 s | estado: N 5 S 3 E 8 O 21 (frame de hace 0 s) | CAMBIA a S (5 s de cambio + 10 s de verde mínimo) | Q N+S -394.51  E+O -396.33  N -415.15  S -383.72*  E -456.68x  O -424.59x
-Dec 14 12:12:27 semaforoberry semaforo[2682]: t=   120 s | agente      | verde S hace 10 s | estado: N 9 S 2 E 4 O 18 (frame de hace 0 s) | CAMBIA a N+S (5 s de cambio + 30 s de verde mínimo) | Q N+S -273.36*  E+O -253.24x  N -274.92  S -273.69  E -267.96x  O -273.07x
-Dec 14 12:13:02 semaforoberry semaforo[2682]: t=   155 s | agente      | verde N+S hace 30 s | estado: N 4 S 6 E 9 O 20 (frame de hace 0 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -276.56  E+O -257.53*  N -281.34  S -274.38  E -266.79  O -292.00
-Dec 14 12:13:27 semaforoberry semaforo[2682]: t=   180 s | agente      | verde E+O hace 20 s | estado: N 15 S 8 E 17 O 11 (frame de hace 0 s) | CAMBIA a E (5 s de cambio + 15 s de verde mínimo) | Q N+S -301.19  E+O -302.23  N -312.24  S -318.63  E -285.38*  O -311.46
-Dec 14 12:13:47 semaforoberry semaforo[2682]: t=   200 s | agente      | verde E hace 15 s | estado: N 4 S 8 E 15 O 16 (frame de hace 0 s) | CAMBIA a N (5 s de cambio + 10 s de verde mínimo) | Q N+S -343.02  E+O -338.87  N -319.69*  S -350.02  E -325.73  O -334.70
-Dec 14 12:14:02 semaforoberry semaforo[2682]: t=   215 s | agente      | verde N hace 10 s | estado: N 8 S 6 E 15 O 18 (frame de hace 0 s) | CAMBIA a S (5 s de cambio + 10 s de verde mínimo) | Q N+S -361.86  E+O -345.26  N -347.89  S -334.59*  E -341.26  O -362.39
-Dec 14 12:14:17 semaforoberry semaforo[2682]: t=   230 s | agente      | verde S hace 10 s | estado: N 16 S 9 E 8 O 18 (frame de hace 0 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -298.51  E+O -261.27*  N -292.96  S -277.95  E -268.85  O -305.38
+Dec 14 16:28:03 semaforoberry semaforo[2668]: t=  1668 s | agente      | verde E hace 15 s | estado: N 13 S 8 E 6 O 20 (frame de hace 3 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -290.03  E+O -264.48*  N -301.94  S -289.81  E -284.53  O -288.65
+Dec 14 16:28:28 semaforoberry semaforo[2668]: t=  1693 s | agente      | verde E+O hace 20 s | estado: N 9 S 8 E 12 O 21 (frame de hace 3 s) | se queda en E+O 3 s | Q N+S -325.12  E+O -323.69*  N -340.50  S -339.93x  E -314.30x  O -331.25x
+Dec 14 16:28:31 semaforoberry semaforo[2668]: t=  1696 s | agente      | verde E+O hace 23 s | estado: N 11 S 8 E 12 O 19 (frame de hace 1 s) | CAMBIA a N+S (5 s de cambio + 30 s de verde mínimo) | Q N+S -322.84*  E+O -321.33x  N -339.63  S -338.59x  E -312.38x  O -329.83x
+Dec 14 16:29:06 semaforoberry semaforo[2668]: t=  1731 s | agente      | verde N+S hace 30 s | estado: N 5 S 1 E 16 O 11 (frame de hace 1 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -292.82  E+O -275.79*  N -298.14  S -294.13  E -278.90  O -307.16
+Dec 14 16:29:31 semaforoberry semaforo[2668]: t=  1756 s | agente      | verde E+O hace 20 s | estado: N 17 S 5 E 9 O 19 (frame de hace 1 s) | CAMBIA a E (5 s de cambio + 15 s de verde mínimo) | Q N+S -293.32  E+O -290.08  N -312.09  S -307.02  E -279.52*  O -306.06
+Dec 14 16:29:51 semaforoberry semaforo[2668]: t=  1776 s | agente      | verde E hace 15 s | estado: N 5 S 6 E 8 O 17 (frame de hace 1 s) | se queda en E 10 s | Q N+S -289.77  E+O -280.14  N -292.43  S -307.15  E -271.90*  O -296.63
+Dec 14 16:30:01 semaforoberry semaforo[2668]: t=  1786 s | agente      | verde E hace 25 s | estado: N 9 S 8 E 7 O 20 (frame de hace 1 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -310.06  E+O -283.26*  N -332.33  S -322.01  E -303.97  O -304.92
+Dec 14 16:30:26 semaforoberry semaforo[2668]: t=  1811 s | agente      | verde E+O hace 20 s | estado: N 12 S 3 E 9 O 14 (frame de hace 1 s) | CAMBIA a N+S (5 s de cambio + 30 s de verde mínimo) | Q N+S -375.69*  E+O -384.77  N -387.93x  S -342.52x  E -426.23x  O -417.30x
+Dec 14 16:31:01 semaforoberry semaforo[2668]: t=  1846 s | agente      | verde N+S hace 30 s | estado: N 10 S 5 E 9 O 15 (frame de hace 1 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -251.22  E+O -239.03*  N -258.50  S -254.13  E -244.26  O -270.24
+Dec 14 16:31:26 semaforoberry semaforo[2668]: t=  1871 s | agente      | verde E+O hace 20 s | estado: N 5 S 8 E 15 O 19 (frame de hace 1 s) | CAMBIA a E (5 s de cambio + 15 s de verde mínimo) | Q N+S -310.17  E+O -305.43  N -322.00  S -321.60  E -291.15*  O -318.70
+Dec 14 16:31:46 semaforoberry semaforo[2668]: t=  1891 s | agente      | verde E hace 15 s | estado: N 10 S 10 E 16 O 21 (frame de hace 1 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -335.59  E+O -303.52*  N -353.37  S -338.67  E -322.68  O -332.46
+Dec 14 16:32:11 semaforoberry semaforo[2668]: t=  1916 s | agente      | verde E+O hace 20 s | estado: N 7 S 5 E 5 O 13 (frame de hace 1 s) | CAMBIA a N+S (5 s de cambio + 30 s de verde mínimo) | Q N+S -273.83*  E+O -281.13  N -284.66  S -293.20  E -272.23x  O -289.45x
+Dec 14 16:32:46 semaforoberry semaforo[2668]: t=  1951 s | agente      | verde N+S hace 30 s | estado: N 16 S 2 E 5 O 10 (frame de hace 1 s) | CAMBIA a E+O (5 s de cambio + 20 s de verde mínimo) | Q N+S -234.64  E+O -222.00*  N -234.72  S -229.65  E -224.51  O -250.57
