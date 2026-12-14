@@ -52,6 +52,27 @@ semaforo reiniciar
 
 Si cambió `instalar_rl.sh`, vuelve a correrlo en la carpeta de tu versión (con el entorno de YOLO activado).
 
+## Medir el rendimiento de la Pi (benchmark)
+
+Copia y pega estos comandos en la Pi. Los resultados quedan en la carpeta `benchmarks/` del repositorio.
+
+```bash
+cd ~/Think-Light_V_1
+git pull                                             # trae el script medir_pi.sh
+
+# 1) Velocidad de YOLO. Pon la IP de la laptop con el simulador de cámaras abierto
+#    (o quita la IP para medir con una imagen sintética). Tarda unos minutos.
+bash benchmarks/medir_pi.sh bench 192.168.1.33:8080
+
+# 2) Uso real: inicia el sistema con las 4 cámaras, espera unos 3 minutos y luego:
+bash benchmarks/medir_pi.sh real
+
+# 3) Subir los resultados a GitHub
+bash benchmarks/medir_pi.sh subir
+```
+
+Para el paso 3, la primera vez `git push` pide usuario y contraseña: el usuario es el de GitHub y la contraseña es un **token** (GitHub ya no acepta la contraseña de la cuenta). El token se crea en GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens, con acceso solo a este repositorio y el permiso **Contents: Read and write**.
+
 ## Si ya lo tenías instalado con las carpetas viejas
 
 Antes el código de la Pi estaba en `RL_CV_laptop/raspberry` y `RL_CV_laptop_automatica/raspberry`. Al hacer `git pull` esas carpetas desaparecen y los servicios instalados dejan de funcionar, porque apuntan a ellas. Hay que correr el instalador una vez desde la carpeta nueva:
