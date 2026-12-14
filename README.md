@@ -43,6 +43,37 @@ cd RL_CV_laptop_automatica/raspberry   # o RL_CV_laptop/raspberry
 bash modo.sh reiniciar
 ```
 
+## Cambiar de una versión a la otra
+
+Las dos versiones usan los mismos servicios (`conteo4-rl`, `semaforo-rl`), así que no hay que desinstalar nada: el instalador de la otra versión los reescribe para que apunten a su carpeta.
+
+1. Borra el ajuste manual del conteo, si existe (por ejemplo el de la máquina virtual, ver abajo). Si queda, tiene prioridad sobre el servicio nuevo y seguiría corriendo el conteo de la carpeta anterior:
+
+   ```bash
+   ls /etc/systemd/system/conteo4-rl.service.d 2>/dev/null && sudo rm -r /etc/systemd/system/conteo4-rl.service.d && sudo systemctl daemon-reload
+   ```
+
+2. Corre `bash instalar_rl.sh` en la carpeta `raspberry` de la versión nueva (con el entorno de YOLO activado).
+3. Desde ahí usa solo el `modo.sh` de esa versión, y en la laptop abre el `iniciar_interfaz.bat` de esa misma versión.
+
+Para volver de la versión con agente a `RL_CV_laptop`, corre el `instalar_rl.sh` de `RL_CV_laptop` y apaga el agente con `sudo systemctl disable --now agente-rl`.
+
+## Probar en una máquina virtual
+
+El instalador detecta que no es una Raspberry Pi y deja el semáforo con luces simuladas (`--sin-hardware`).
+
+Lo más simple es poner la red de la máquina virtual en **Adaptador puente**: así funciona igual que la Pi real y encuentra la laptop sola. Con la red en **NAT**, la máquina virtual no recibe el anuncio de la laptop; en ese caso se le indica la laptop a mano (en VirtualBox, la laptop es `10.0.2.2`) con un ajuste del servicio:
+
+```bash
+cd ~/Think-Light_V_1/RL_CV_laptop/raspberry          # la carpeta raspberry que instalaste
+sudo mkdir -p /etc/systemd/system/conteo4-rl.service.d
+printf '[Service]\nExecStart=\nExecStart=%s %s/conteo4_laptop.py --sin-pantalla --laptop 10.0.2.2:8000\n' "$VIRTUAL_ENV/bin/python" "$PWD" | sudo tee /etc/systemd/system/conteo4-rl.service.d/vm.conf
+sudo systemctl daemon-reload
+bash modo.sh reiniciar
+```
+
+(con el entorno de YOLO activado; esto es para `RL_CV_laptop`). Ese ajuste deja fijo el puerto 8000: si cambias el receptor en la laptop, la Pi no lo sigue. Para quitarlo, usa el comando del paso 1 de la sección anterior.
+
 ## En la laptop
 
 Abre `laptop/interfaz/iniciar_interfaz.bat` de la misma versión que instalaste en la Pi. Los videos de prueba para las cámaras simuladas no están en el repositorio: ponlos en `laptop/videos` (ver `LEEME.txt` de esa carpeta).
